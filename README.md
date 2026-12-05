@@ -170,3 +170,7 @@ Null-allowed metrics include `usable_ram_gib`, `ttft_ms_p50_after_throttle`, `de
 - [models.md](https://github.com/FyberLabs/hypermesh-docs/blob/main/models.md)
 - [hardware-classes.md](https://github.com/FyberLabs/hypermesh-docs/blob/main/hardware-classes.md)
 - [analytics.md](https://github.com/FyberLabs/hypermesh-docs/blob/main/analytics.md)
+
+## Static analysis settings
+
+`sonar-project.properties` excludes `results/`, which holds frozen records of measured runs (the driver scripts exactly as they ran), and ignores the path, argument and URL taint rules for `harness/*.py`, whose inputs come from the operator's own command line. The schema lint installs its dependencies wheels-only.
