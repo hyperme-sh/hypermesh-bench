@@ -37,9 +37,11 @@ Run this on AGX64-1 with **no lease container running** (`docker ps` must be emp
 ```bash
 docker run -d --name hm-bench-probe --runtime nvidia --network host -v /home/chris/hypermesh/workload/model.gguf:/models/model.gguf:ro -e LLAMA_ARG_JINJA=1 -e LLAMA_ARG_CTX_SIZE=16384 -e LLAMA_ARG_TIMEOUT=1800 --entrypoint /bin/sh ghcr.io/fyberlabs/hypermesh-test@sha256:2d55427abb5fa0c5013985a7ef27a8821ae9046df165603219187c81923b2674 -c 'exec llama-server -m /models/model.gguf --host 127.0.0.1 --port 18080 --alias llama-3.1-8b-q4'
 # wait for: curl -s http://127.0.0.1:18080/health  -> {"status":"ok"}
-python3 bench/bench.py 7      # 1 warm-up + 7 measured /completion runs, writes /tmp/hm-bench/bench_runs.json
+python3 bench/bench.py 7      # 1 warm-up + 7 measured /completion runs
 docker rm -f hm-bench-probe
 ```
 
-`bench/bench.sh` is the full driver used for this result: pre-check, metadata capture, docker run, health wait, bench, cleanup, and model sha256. It expects `bench.py` at `/tmp/bench.py`.
+`bench.py` prints the path to `bench_runs.json` in a fresh private directory.
+The full driver, `bench/bench.sh`, prints its private results directory and
+writes the JSON path to `progress.log`.
 Raw per-run timings and all captured metadata are in [`20260924-v0.5.0-mode30w.json`](20260924-v0.5.0-mode30w.json).

@@ -1,4 +1,6 @@
 import json, urllib.request, hashlib, sys, time, statistics
+from pathlib import Path
+import tempfile
 BASE = "http://127.0.0.1:18080"
 def post(path, body, timeout=900):
     req = urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
@@ -40,5 +42,8 @@ try:
     out["props"].pop("chat_template", None)
 except Exception as e:
     out["props_error"] = str(e)
-json.dump(out, open("/tmp/hm-bench/bench_runs.json", "w"), indent=2)
+output_path = Path(tempfile.mkdtemp(prefix="hm-bench-")) / "bench_runs.json"
+with output_path.open("x", encoding="utf-8") as stream:
+    json.dump(out, stream, indent=2)
+print(f"Results written to {output_path}", file=sys.stderr)
 print(json.dumps(out["summary"]))
