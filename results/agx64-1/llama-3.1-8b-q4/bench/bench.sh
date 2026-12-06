@@ -1,9 +1,13 @@
 #!/bin/bash
 set -u
-O=/tmp/hm-bench; mkdir -p $O; cd $O
+umask 077
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+O=$(mktemp -d "${TMPDIR:-/tmp}/hm-bench.XXXXXXXX") || exit 1
+cd -- "$O" || exit 1
 IMG=ghcr.io/fyberlabs/hypermesh-test@sha256:2d55427abb5fa0c5013985a7ef27a8821ae9046df165603219187c81923b2674
-log(){ echo "[$(date -Is)] $*" | tee -a $O/progress.log; }
-if [ -n "$(docker ps -q)" ]; then log "ABORT: containers running"; docker ps | tee -a $O/progress.log; exit 2; fi
+log(){ echo "[$(date -Is)] $*" | tee -a "$O/progress.log"; }
+log "Results directory: $O"
+if [ -n "$(docker ps -q)" ]; then log "ABORT: containers running"; docker ps | tee -a "$O/progress.log"; exit 2; fi
 date -Is > start_iso.txt; TZ=America/New_York date '+%Y-%m-%d %H:%M:%S %Z' > start_et.txt
 sudo nvpmodel -q > nvpmodel.txt 2>&1
 sudo jetson_clocks --show > jetson_clocks.txt 2>&1
@@ -24,7 +28,7 @@ done
 curl -s http://127.0.0.1:18080/health > health.txt
 if [ $ok = 1 ]; then
   log "healthy after ~$((i*2))s; benching"
-  python3 /tmp/bench.py 7 >> progress.log 2>&1 || log "bench.py failed"
+  TMPDIR="$O" python3 "$script_dir/bench.py" 7 >> progress.log 2>&1 || log "bench.py failed"
 else
   log "not healthy"
 fi
