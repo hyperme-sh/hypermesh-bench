@@ -121,8 +121,11 @@ if [[ "$DRY_RUN" -ne 1 && -z "$OUT_DIR" ]]; then
 fi
 
 if [[ -z "$FILENAME" ]]; then
-  FILENAME="$(basename "${URL%%\?*}")"
+  FILENAME="$(basename -- "${URL%%\?*}")"
 fi
+case "$FILENAME" in
+  ''|.|..|*/*|*\\*) echo 'error: model filename must be a single path component' >&2; exit 1 ;;
+esac
 
 if is_unpinned "$SHA256"; then
   if [[ "$ALLOW_UNPINNED" -ne 1 ]]; then
@@ -147,32 +150,36 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   exit 0
 fi
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR"
 DEST="$OUT_DIR/$FILENAME"
+staging=$(mktemp -d -- "$OUT_DIR/.gguf-download.XXXXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+download="$staging/artifact"
 
 if command -v huggingface-cli >/dev/null 2>&1 && [[ "$URL" == *huggingface.co* ]]; then
   echo "huggingface-cli is available; still using curl so the exact URL+sha256 pair is honored"
 fi
 
 if command -v curl >/dev/null 2>&1; then
-  curl -fL --retry 3 --retry-delay 2 -o "$DEST" "$URL"
+  curl -fL --retry 3 --retry-delay 2 -o "$download" -- "$URL"
 elif command -v wget >/dev/null 2>&1; then
-  wget -O "$DEST" "$URL"
+  wget -O "$download" -- "$URL"
 else
   echo "error: need curl or wget" >&2
   exit 1
 fi
 
-if ! is_unpinned "$SHA256"; then
-  ACTUAL="$(sha256sum "$DEST" | awk '{print $1}')"
+if is_unpinned "$SHA256"; then
+  result="pulled $DEST (unverified)"
+else
+  ACTUAL="$(sha256sum -- "$download" | awk '{print $1}')"
   if [[ "$ACTUAL" != "$SHA256" ]]; then
     echo "error: sha256 mismatch for $DEST" >&2
     echo "  expected: $SHA256" >&2
     echo "  actual:   $ACTUAL" >&2
-    rm -f "$DEST"
     exit 1
   fi
-  echo "ok $DEST sha256=$ACTUAL"
-else
-  echo "pulled $DEST (unverified)"
+  result="ok $DEST sha256=$ACTUAL"
 fi
+mv -fT -- "$download" "$DEST"
+echo "$result"

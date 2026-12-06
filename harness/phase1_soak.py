@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -84,7 +85,9 @@ def sha256_file(path: Path) -> str:
 
 
 def resolve_model_file(model: dict[str, Any], models_dir: Path) -> Path:
-    name = model.get("file") or ""
+    name = model.get("file")
+    if not isinstance(name, str) or name in ("", ".", "..") or "/" in name or "\\" in name:
+        raise ValueError("Model filename must be a single path component")
     return models_dir / name
 
 
@@ -120,9 +123,13 @@ def disk_gate(
 
 
 def pull_gguf(model_id: str, models_dir: Path, manifest: Path) -> int:
+    model = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id)
+    if model is None:
+        raise ValueError("Invalid model ID")
     script = ROOT / "recipes" / "gguf" / "pull-gguf.sh"
     proc = subprocess.run(
-        [str(script), "--model-id", model_id, "--manifest", str(manifest), "--out", str(models_dir)],
+        [str(script), "--model-id", model[0], "--manifest", str(manifest.resolve()),
+         "--out", str(models_dir.resolve())],
         check=False,
     )
     return proc.returncode
@@ -285,6 +292,9 @@ def run_soak(args: argparse.Namespace) -> int:
             return EXIT_SETUP
 
     model_id = args.model_id or _env("HM_CATALOG_ID") or DEFAULT_MODEL_ID
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id):
+        print("error: invalid model ID", file=sys.stderr)
+        return EXIT_SETUP
     class_id = args.class_id or _env("HM_CLASS_ID") or DEFAULT_CLASS_ID
     device_id = args.device_id or _env("HM_DEVICE_ID")
     loader = args.loader or _env("HM_LOADER") or "gguf"
@@ -323,6 +333,11 @@ def run_soak(args: argparse.Namespace) -> int:
     if not isinstance(pin, str) or pin in ("TBD", "<pin>", "") or len(pin) != 64:
         print(f"error: refuse unpinned sha256 for {model_id}: {pin!r}", file=sys.stderr)
         return EXIT_SETUP
+    try:
+        model_path = resolve_model_file(model, models_dir)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_SETUP
 
     ready = None
     if not stub:
@@ -347,7 +362,6 @@ def run_soak(args: argparse.Namespace) -> int:
         probe["preflight"] = ready["preflight"]
     write_probe(dest / "host_probe.json", probe)
 
-    model_path = resolve_model_file(model, models_dir)
     dest_exists = model_path.is_file()
     if dest_exists:
         try:

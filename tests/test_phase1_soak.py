@@ -10,16 +10,27 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "harness"
 sys.path.insert(0, str(HARNESS))
 
 from check_scorecard import check_file, load_json  # noqa: E402
-from phase1_soak import EXIT_SETUP, EXIT_SKIP, main as phase1_main  # noqa: E402
+from phase1_soak import EXIT_SETUP, EXIT_SKIP, main as phase1_main, pull_gguf, resolve_model_file  # noqa: E402
 
 
 class Phase1SoakTest(unittest.TestCase):
+    def test_pull_refuses_a_model_id_that_is_not_a_slug(self) -> None:
+        with patch("phase1_soak.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "Invalid model ID"):
+                pull_gguf("-unexpected", Path("models"), Path("manifest.yaml"))
+            run.assert_not_called()
+
+    def test_model_filename_must_be_a_single_component(self) -> None:
+        with self.assertRaisesRegex(ValueError, "single path component"):
+            resolve_model_file({"file": "sub/model.gguf"}, Path("models"))
+
     def test_stub_writes_schema_valid_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "out"
