@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -251,14 +252,18 @@ def run_one(
     manifest = load_yaml(manifest_path)
     pack = load_pack(pack_dir)
     chosen_id = model_id or manifest.get("first_model_id") or "llama-3.1-8b-q4"
+    if not isinstance(chosen_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", chosen_id):
+        raise ValueError("Model ID must be a single output directory name")
     model = find_model(manifest, chosen_id)
+    dest = out_dir / chosen_id
+    if dest.is_symlink():
+        raise ValueError("Model output directory must not be a symlink")
 
     ready: dict[str, Any] | None = None
     if not stub:
         ready = assert_ready_for_soak(device_id)
         device_id = str(ready["device_id"])
 
-    dest = out_dir / chosen_id
     dest.mkdir(parents=True, exist_ok=True)
 
     if stub:

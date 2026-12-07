@@ -23,6 +23,40 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "llama-bench-sample.jso
 
 
 class RunOneExecuteTest(unittest.TestCase):
+    def test_manifest_model_name_must_be_one_output_component(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.yaml"
+            manifest.write_text(
+                "first_model_id: group/model\nmodels:\n  - id: group/model\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "single output directory name"):
+                run_one(
+                    manifest_path=manifest,
+                    pack_dir=ROOT / "packs" / "thin-v1",
+                    model_id=None,
+                    out_dir=root / "results",
+                )
+            self.assertFalse((root / "results").exists())
+
+    def test_model_output_must_use_a_real_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "results"
+            out.mkdir()
+            target = root / "another-directory"
+            target.mkdir()
+            (out / "llama-3.1-8b-q4").symlink_to(target, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+                run_one(
+                    manifest_path=ROOT / "models" / "agx64-batch12.yaml",
+                    pack_dir=ROOT / "packs" / "thin-v1",
+                    model_id="llama-3.1-8b-q4",
+                    out_dir=out,
+                )
+            self.assertEqual(list(target.iterdir()), [])
+
     def test_execute_refuses_when_preflight_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "out"
