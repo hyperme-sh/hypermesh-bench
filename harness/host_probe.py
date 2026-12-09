@@ -105,7 +105,7 @@ def probe_nvpmodel() -> tuple[int | None, str | None, str | None]:
         if mode:
             token = mode.group(1)
             label = token
-            watts = re.search(r"(\d+)\s*W", token, re.I)
+            watts = re.search(r"(?<!\d)(\d+)W", token, re.I)
             if watts:
                 label = f"{watts.group(1)}W"
             continue

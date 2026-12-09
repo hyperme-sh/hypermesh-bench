@@ -13,7 +13,8 @@
 #     -t ghcr.io/fyberlabs/hypermesh-llama:agx64-jp-thin .
 #
 # Run:
-#   docker run --rm --runtime=nvidia --network host \
+#   # For a bind-mounted output directory, select a user with write access.
+#   docker run --rm --user "$(id -u):$(id -g)" --runtime=nvidia --network host \
 #     -v $MODELS:/models:ro -v $OUT:/out \
 #     IMAGE llama-bench -m /models/….gguf …
 # Never --gpus.
@@ -43,6 +44,8 @@ RUN chmod +x /entrypoint.sh
 # already contains bin/llama-bench. Default context has no binaries.
 COPY recipes/oci/bin-placeholder /opt/hypermesh/bin/.keep
 
+RUN mkdir -p /out && chown 65532:65532 /out
+USER 65532:65532
 VOLUME ["/models", "/out"]
 ENV LLAMA_BIN_DIR=/opt/hypermesh/bin
 ENV HYPERMESH_OUT=/out

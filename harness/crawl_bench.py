@@ -74,7 +74,7 @@ GIB = 1024**3
 _QUANT_RE = re.compile(
     r"(?i)(IQ[1-4](?:_[A-Z0-9]+)*|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32)"
 )
-_SHARD_RE = re.compile(r"(?i)(?:^|[.\-_])\d+-of-\d+(?:[.\-_]|\.|$)")
+_SHARD_RE = re.compile(r"(?i)(?:^|[.\-_])\d+-of-\d+(?:[.\-_]|$)")
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
