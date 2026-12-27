@@ -266,7 +266,11 @@ def maybe_set_nvpmodel(nvpmodel_id: int, *, stub: bool) -> None:
         return
     if shutil.which("nvpmodel") is None:
         return
-    subprocess.run(["nvpmodel", "-m", str(nvpmodel_id)], check=False)
+    cmd = ["nvpmodel", "-m", str(nvpmodel_id)]
+    if os.geteuid() != 0 and shutil.which("sudo"):
+        cmd = ["sudo", "-n", *cmd]
+    if subprocess.run(cmd, check=False).returncode:
+        print("warning: failed to set AGX power mode", file=sys.stderr)
 
 
 def run_soak(args: argparse.Namespace) -> int:

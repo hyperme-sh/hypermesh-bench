@@ -38,6 +38,8 @@ class SoakGateTest(unittest.TestCase):
             try:
                 ready = assert_ready_for_soak(None)
                 self.assertEqual(ready["device_id"], KNOWN_DEVICE_ID)
+                cpu = assert_ready_for_soak(None, backend="llama-cpp-cpu")
+                self.assertEqual(cpu["device_id"], KNOWN_DEVICE_ID)
                 self.assertIs(ready["preflight"]["ok"], True)
                 with self.assertRaises(SoakRefused):
                     assert_ready_for_soak("f6124d28-772c-4f1f-8e03-1a7a17724381")

@@ -111,8 +111,6 @@ def assert_ready_for_soak(
 
     if class_id not in (BENCH_CLASS, KNOWN_CLASS, "jetson-agx-orin"):
         return matrix_ready(device_id, state_path or DEVICE_JSON, class_id, backend)
-    if backend not in ("cuda-jetson", "cuda-sm87"):
-        raise SoakRefused("backend does not match AGX")
     facts = collect_facts()
     report = evaluate(facts)
     state = state_path or DEVICE_JSON

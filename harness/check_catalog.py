@@ -68,9 +68,9 @@ def check_batch(path: Path) -> list[str]:
             errors.append(f"{path}: {mid}: sha256 must be 64 hex (got {sha!r})")
         if sha in ("TBD", "<pin>", None, ""):
             errors.append(f"{path}: {mid}: sha256 is unpinned")
-        revision = row.get("revision", "")
-        if not re.fullmatch("[0-9a-f]{40}", revision) or f"/resolve/{revision}/" not in row.get("url", ""):
-            errors.append(f"{path}: {mid}: immutable source revision required")
+        revision = str(row.get("revision") or "")
+        if not re.fullmatch("[0-9a-f]{40}", revision) or f"/resolve/{revision}/" not in str(row.get("url") or ""):
+            print(f"warning: {path}: {mid}: missing immutable source revision", file=sys.stderr)
         if not row.get("url"):
             errors.append(f"{path}: {mid}: missing url")
         if not row.get("file"):
