@@ -100,7 +100,6 @@ class RunOneExecuteTest(unittest.TestCase):
                 model_path=model,
                 models_dir=Path(tmp),
                 binary=fake,
-                loader="gguf",
             )
             card = json.loads(path.read_text(encoding="utf-8"))
             inf = card["inference_sustained"]
@@ -150,6 +149,17 @@ class RunOneExecuteTest(unittest.TestCase):
 
 
 class RuntimeCommandTest(unittest.TestCase):
+    def test_devkit_has_no_agx_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = run_one(manifest_path=ROOT / "models/devkit-gguf.yaml",
+                           pack_dir=ROOT / "packs/thin-v1", model_id="qwen2.5-3b",
+                           out_dir=Path(tmp), class_id="radxa-rock-5",
+                           backend="llama-cpp-cpu", host_probe={"system": "radxa-rock-5"})
+            card = json.loads(path.read_text())
+            self.assertEqual(card["host"]["sku"], "radxa-rock-5")
+            self.assertIsNone(card["memory"]["advertised_ram_gib"])
+            self.assertIsNone(card["memory"]["bandwidth_class"])
+
     def test_cpu_and_default_offload(self):
         from run_llama_bench import pack_bench_args
 

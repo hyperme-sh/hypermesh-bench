@@ -231,6 +231,11 @@ def assemble_scorecard(
         reliability["path_b"] = rel_file["path_b"]
 
     probe = host_probe or _load_json(dest / "host_probe.json")
+    if host["class_id"] not in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin"):
+        host["sku"] = (probe or {}).get("system") or host["class_id"]
+        host.update(nvpmodel_id=None, power_mode=None, jetson_clocks=None)
+        scorecard["memory"].update(advertised_ram_gib=None, bandwidth_class=None,
+                                   notes="Use measurements from the selected system.")
     if probe:
         apply_to_scorecard(scorecard, probe)
 
@@ -288,7 +293,8 @@ def run_one(
     else:
         selected = loader or model.get("loader") or pack.get("loader_default") or "oci"
         if selected == "oci" and not image:
-            raise SystemExit("OCI loader requires an admitted image")
+            selected = "gguf"
+        loader = selected
         pack["backend"] = manifest.get("backend", pack.get("backend", "cuda-jetson"))
         run_llama_bench(
             out_path=dest / "llama-bench.json",
