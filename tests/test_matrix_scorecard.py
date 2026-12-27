@@ -20,3 +20,14 @@ class MatrixScorecardTest(unittest.TestCase):
         card = empty_scorecard(nvpmodel_id=None)
         card["host"]["backend"] = "metal"
         self.assertFalse(any("nvpmodel" in e for e in validate_path_b(card)))
+
+    def test_certified_envelope_requires_the_same_device_class_and_artifact(self):
+        from check_catalog import certified_errors
+        row = {"class_id": "nx-volume", "catalog_id": "model", "backend": "cuda-jetson",
+               "loader": "gguf", "artifact": {"sha256": "a" * 64}, "advertised_context": 4096}
+        card = dict(row, class_id="agx-large", artifact_hash="b" * 64, stub=True)
+        errors = certified_errors(row, card)
+        self.assertIn("mismatched class_id", errors)
+        self.assertIn("model hash mismatch", errors)
+        self.assertIn("requires a clean physical pass", errors)
+        self.assertIn("insufficient hot_window_s", errors)
