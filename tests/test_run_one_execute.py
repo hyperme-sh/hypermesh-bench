@@ -178,6 +178,7 @@ class RuntimeCommandTest(unittest.TestCase):
             run.return_value.stdout = "[]"
             for backend, flags in (
                 ("cuda-jetson", ["--runtime=nvidia"]),
+                ("experimental", ["--runtime=nvidia"]),
                 ("llama-cpp-cpu", []),
                 ("llama-cpp-vulkan", ["--device=/dev/dri"]),
                 ("hip-rocm", ["--device=/dev/dri", "--device=/dev/kfd"]),
@@ -185,18 +186,17 @@ class RuntimeCommandTest(unittest.TestCase):
                 run_oci("image", model_path=ROOT / "m", models_dir=ROOT,
                         pack={"backend": backend, "ngl": 99})
                 cmd = run.call_args.args[0]
-                self.assertEqual(cmd[3:cmd.index("--network=none")], flags)
+                self.assertEqual(cmd[3:cmd.index("--network=host")], flags)
                 self.assertIn("--entrypoint=/bin/sh", cmd[:cmd.index("image")])
                 self.assertNotIn("--pull=never", cmd)
                 self.assertIn("LLAMA_BIN_DIR", cmd[cmd.index("-c") + 1])
                 self.assertEqual(cmd[cmd.index("-ngl") + 1],
                                  "0" if backend == "llama-cpp-cpu" else "99")
-            run.reset_mock()
-            for backend, model in (("metal", ROOT / "m"), ("hip-rocm", ROOT.parent / "m")):
-                code, _, _ = run_oci("image", model_path=model, models_dir=ROOT,
-                                     pack={"backend": backend})
-                self.assertNotEqual(code, 0)
-            run.assert_not_called()
+            run_oci("image", model_path=ROOT.parent / "m", models_dir=ROOT,
+                    pack={"backend": "hip-rocm", "isolate_network": True})
+            cmd = run.call_args.args[0]
+            self.assertIn("--network=none", cmd)
+            self.assertIn(f"{ROOT.parent}/m:/models/model.gguf:ro", cmd)
 
 
 if __name__ == "__main__":

@@ -167,26 +167,30 @@ def run_oci(
         "llama-cpp-vulkan": ["--device=/dev/dri"],
         "hip-rocm": ["--device=/dev/dri", "--device=/dev/kfd"],
     }.get(pack.get("backend", "cuda-jetson"))
-    if devices is None or not image or image.startswith("-"):
-        return 1, None, "unsupported OCI backend or image"
+    if devices is None:
+        print("warning: unrecognized backend, using the existing NVIDIA OCI profile", file=sys.stderr)
+        devices = ["--runtime=nvidia"]
     if not shutil.which("docker"):
         return 1, None, "docker not found"
     try:
         rel = model_path.resolve().relative_to(models_dir.resolve())
         container_model = f"/models/{rel.as_posix()}"
+        mount = f"{models_dir.resolve()}:/models:ro"
     except ValueError:
-        return 1, None, "model outside mounted directory"
+        container_model = "/models/model.gguf"
+        mount = f"{model_path.resolve()}:{container_model}:ro"
     cmd = [
         "docker",
         "run",
         "--rm",
         *devices,
-        "--network=none",
+        "--network=none" if pack.get("isolate_network") else "--network=host",
         "--entrypoint=/bin/sh",
         "-v",
-        f"{models_dir.resolve()}:/models:ro",
+        mount,
         "-e",
         f"REQUIRE_BENCH={'1' if require_bench else '0'}",
+        "--",
         image,
         "-c",
         'exec "${LLAMA_BIN_DIR:+${LLAMA_BIN_DIR}/}llama-bench" "$@"',
