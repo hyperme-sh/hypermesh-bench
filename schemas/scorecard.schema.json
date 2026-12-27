@@ -74,7 +74,7 @@
         "cuda": { "type": ["string", "null"] },
         "container_runtime": { "type": "string" },
         "backend": { "type": "string" },
-        "loader": { "type": "string", "enum": ["oci", "gguf"] },
+        "loader": { "type": "string", "enum": ["oci", "gguf", "rkllm", "rknn", "qnn-genie", "qnn-onnx", "drp-ai"] },
         "power_mode": { "type": ["string", "null"] },
         "nvpmodel_id": { "type": ["integer", "null"] },
         "jetson_clocks": { "type": ["boolean", "null"] },
@@ -229,6 +229,7 @@
       "properties": {
         "name": { "type": ["string", "null"] },
         "version": { "type": ["string", "null"] },
+        "stub": { "type": "boolean" },
         "raw_outputs": {
           "type": "array",
           "items": { "type": "string" }

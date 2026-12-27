@@ -151,6 +151,8 @@ def check_catalog(path: Path, batch: dict[str, Any] | None = None) -> list[str]:
         if not isinstance(sha, str) or not SHA256_RE.match(sha):
             errors.append(f"{path}: {cid}: artifact.sha256 must be 64 hex")
         scorecard = row.get("scorecard") or {}
+        if status == "certified":
+            errors.append(f"{path}: {cid}: draft batch has no approved physical scorecard")
         for key in MEASURED_KEYS:
             if key in scorecard and scorecard[key] is not None:
                 errors.append(

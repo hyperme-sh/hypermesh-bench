@@ -166,6 +166,13 @@ def assemble_scorecard(
         harness_name="llama-bench",
         harness_version=None,
     )
+    host = scorecard["host"]
+    host["backend"] = manifest.get("backend", host["backend"])
+    if host["backend"] not in ("cuda-jetson", "cuda-sm87"):
+        host.update(nvpmodel_id=None, jetson_clocks=None, container_runtime=manifest.get("runtime", ""),
+                    power_mode=manifest.get("power_profile"))
+    elif manifest.get("class_id") != "fyber-agx-orin-64gb":
+        host.update(nvpmodel_id=manifest.get("nvpmodel_id"), power_mode=manifest.get("power_profile"))
     scorecard["run"]["started_at"] = now
     scorecard["run"]["ended_at"] = now
     scorecard["harness"]["raw_outputs"] = [
@@ -311,6 +318,7 @@ def run_one(
         host_probe=host_probe,
     )
 
+    scorecard["harness"]["stub"] = stub
     dest_scorecard = dest / "scorecard.json"
     dest_scorecard.write_text(json.dumps(scorecard, indent=2) + "\n", encoding="utf-8")
     return dest_scorecard
