@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -483,6 +484,8 @@ def run_soak(args: argparse.Namespace) -> int:
 
     path_b_ok, path_b_errors = run_path_b_check(scorecard_path, dest)
     scorecard = json.loads(scorecard_path.read_text(encoding="utf-8"))
+    if not stub and bench_ran and not skip_hot:
+        scorecard["run"]["run_id"] = str(uuid.uuid4())
     scorecard["run"]["ended_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     scorecard["run"]["passed"] = True if path_b_ok else False
     scorecard["reliability"]["path_b"] = "pass" if path_b_ok else "fail"

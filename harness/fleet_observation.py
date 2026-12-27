@@ -16,7 +16,8 @@ def observation(card, window):
     run = card["run"]
     if run.get("skip_reason") or run.get("passed") is not True:
         raise ValueError("failed or skipped run")
-    if card["harness"].get("stub") is not False or window.get("sustained") is not True:
+    if (window.get("stub") is not False or card["harness"].get("stub", False) is not False
+            or window.get("sustained") is not True):
         raise ValueError("requires a real sustained observation")
     if not run.get("run_id") or window["run_id"] != run["run_id"]:
         raise ValueError("different run")

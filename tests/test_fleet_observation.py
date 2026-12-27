@@ -1,13 +1,14 @@
 import unittest
 
 from harness.fleet_observation import observation
+from harness.map_llama_bench import empty_scorecard
 
 
 class Handoff(unittest.TestCase):
     def setUp(self):
-        self.card = {"run": {"run_id": "fixture", "passed": True},
-                     "host": {"backend": "cuda-jetson"}, "harness": {"stub": False}}
-        self.window = dict(run_id="fixture", backend="cuda-jetson", runner_version="r1",
+        self.card = empty_scorecard()
+        self.card["run"].update(run_id="fixture", passed=True)
+        self.window = dict(stub=False, run_id="fixture", backend="cuda-jetson", runner_version="r1",
                            sustained=True, task="chat", unit="tokens",
                            samples=[dict(phase="measured", elapsed_ms=250, count=5),
                                     dict(phase="measured", elapsed_ms=750, count=7)])
@@ -21,7 +22,7 @@ class Handoff(unittest.TestCase):
             self.assertNotIn("signature", out)
 
     def test_rejections(self):
-        for update in [dict(unit="frames"), dict(backend="unsupported"), dict(run_id="other"),
+        for update in [dict(stub=True), dict(unit="frames"), dict(backend="unsupported"), dict(run_id="other"),
                        dict(samples=[]), dict(runner_version=""), dict(sustained=False),
                        dict(samples=[dict(phase="warmup", elapsed_ms=1, count=1)]),
                        dict(samples=[dict(phase="measured", elapsed_ms=0, count=1)])]:
