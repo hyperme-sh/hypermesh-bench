@@ -31,3 +31,16 @@ class MatrixScorecardTest(unittest.TestCase):
         self.assertIn("model hash mismatch", errors)
         self.assertIn("requires a clean physical pass", errors)
         self.assertIn("insufficient hot_window_s", errors)
+
+    def test_power_profile_and_measurement_source(self):
+        from check_catalog import certified_errors
+        row = {"power_profile": {"name": "30W", "watts": 30, "nvpmodel_id": 2}}
+        card = {"power_profile": {"name": "MAXN", "nvpmodel_id": 0},
+                "thermal_method": "sensor", "power_method": "tegrastats_proxy"}
+        errors = certified_errors(row, card)
+        self.assertIn("mismatched power profile", errors)
+        self.assertIn("missing measurement method", errors)
+        card.update(power_profile=row["power_profile"], power_method="wall_meter")
+        errors = certified_errors(row, card)
+        self.assertNotIn("mismatched power profile", errors)
+        self.assertNotIn("missing measurement method", errors)

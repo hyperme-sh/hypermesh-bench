@@ -100,7 +100,10 @@ def certified_errors(row: dict[str, Any], card: dict[str, Any]) -> list[str]:
     if (not isinstance(image, str) or image != row.get("runtime_digest")
             or not re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", image)):
         errors.append("runtime digest mismatch")
-    if not card.get("power_method") or not card.get("thermal_method"):
+    profile = row.get("power_profile")
+    if not isinstance(profile, dict) or not profile or card.get("power_profile") != profile:
+        errors.append("mismatched power profile")
+    if card.get("power_method") != "wall_meter" or not card.get("thermal_method"):
         errors.append("missing measurement method")
     for key in ("usable_ram_gib", "ram_after_load_gib", "wall_watts_load", "junction_c_max",
                 "ttft_ms_p50_after_throttle", "ttft_ms_p95_after_throttle",
