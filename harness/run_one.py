@@ -243,6 +243,8 @@ def run_one(
     pack_dir: Path,
     model_id: str | None,
     out_dir: Path,
+    class_id: str | None = None,
+    backend: str | None = None,
     skip_reason: str | None = None,
     stub: bool = True,
     require_bench: bool = False,
@@ -257,6 +259,10 @@ def run_one(
     host_probe: dict[str, Any] | None = None,
 ) -> Path:
     manifest = load_yaml(manifest_path)
+    if class_id:
+        manifest["class_id"] = class_id
+    if backend:
+        manifest["backend"] = backend
     pack = load_pack(pack_dir)
     chosen_id = model_id or manifest.get("first_model_id") or "llama-3.1-8b-q4"
     if not isinstance(chosen_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", chosen_id):
@@ -268,8 +274,11 @@ def run_one(
 
     ready: dict[str, Any] | None = None
     if not stub:
-        ready = assert_ready_for_soak(device_id)
-        device_id = str(ready["device_id"])
+        ready = assert_ready_for_soak(
+                device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
+            backend=manifest.get("backend", pack.get("backend", "cuda-jetson")),
+        )
+    device_id = str(ready["device_id"])
 
     dest.mkdir(parents=True, exist_ok=True)
 
