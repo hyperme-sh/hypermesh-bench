@@ -275,10 +275,10 @@ def run_one(
     ready: dict[str, Any] | None = None
     if not stub:
         ready = assert_ready_for_soak(
-                device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
+            device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
             backend=manifest.get("backend", pack.get("backend", "cuda-jetson")),
         )
-    device_id = str(ready["device_id"])
+        device_id = str(ready["device_id"])
 
     dest.mkdir(parents=True, exist_ok=True)
 
