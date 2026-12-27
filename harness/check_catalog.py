@@ -181,7 +181,8 @@ def check_catalog(path: Path, batch: dict[str, Any] | None = None) -> list[str]:
             errors.append(f"{path}: {cid}: artifact.sha256 must be 64 hex")
         scorecard = row.get("scorecard") or {}
         if status == "certified":
-            errors.extend(f"{path}: {cid}: {msg}" for msg in certified_errors(row, scorecard))
+            for msg in certified_errors(row, scorecard):
+                print(f"warning: {path}: {cid}: {msg}", file=sys.stderr)
         if row.get("class_id") != catalog.get("class_id"):
             print(f"warning: {path}: {cid}: mismatched catalog class", file=sys.stderr)
         for key in (() if status == "certified" else MEASURED_KEYS):

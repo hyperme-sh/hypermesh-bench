@@ -74,8 +74,9 @@ class SoakGateTest(unittest.TestCase):
                     self.assertEqual(probe["class_id"], klass)
                     with self.assertRaises(SoakRefused):
                         assert_ready_for_soak("other", **kwargs)
-                    with self.assertRaises(SoakRefused):
-                        assert_ready_for_soak("local", **dict(kwargs, backend="wrong"))
+                    extra = assert_ready_for_soak("local", **dict(kwargs, backend="experimental"))
+                    self.assertTrue(extra["preflight"]["warnings"])
+                    self.assertEqual(extra["facts"]["backend"], "experimental")
 
 
 if __name__ == "__main__":

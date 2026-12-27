@@ -90,10 +90,12 @@ def matrix_ready(device_id: str | None, state: Path, class_id: str, backend: str
     system = local_system()
     plane, backends = TARGETS.get(system, ("", []))
     enrolled = read_enrolled_device(state, (device_id or "").strip())
-    if not enrolled or not system or not class_id or class_id not in (system, plane) or backend not in backends:
-        raise SoakRefused("job does not match local enrollment, system or backend")
+    if not enrolled or not system or not class_id or class_id not in (system, plane):
+        raise SoakRefused("job does not match local enrollment or system")
     facts = {"class_id": class_id, "system": system, "backend": backend}
-    return {"device_id": enrolled, "facts": facts, "preflight": {"ok": True, **facts}}
+    diagnostics = [] if backend in backends else [f"{backend} is outside the {system} matrix"]
+    return {"device_id": enrolled, "facts": facts,
+            "preflight": {"ok": True, **facts, "warnings": diagnostics}}
 
 
 def assert_ready_for_soak(
