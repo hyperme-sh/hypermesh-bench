@@ -37,7 +37,7 @@ from emit_job_result import emit as emit_job_result  # noqa: E402
 from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
 from run_llama_bench import inspect_image_digest  # noqa: E402
-from run_one import find_model, load_pack, load_yaml, run_one  # noqa: E402
+from run_one import assemble_scorecard, find_model, load_pack, load_yaml, run_one  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
 
 EXIT_OK = 0
@@ -458,18 +458,14 @@ def run_soak(args: argparse.Namespace) -> int:
     )
 
     # Re-assemble so ttft / mem / identity land on the scorecard.
-    scorecard_path = run_one(
-        manifest_path=manifest_path,
-        pack_dir=pack_dir,
-        model_id=model_id,
-        out_dir=out_root,
-        stub=True,  # raws already written; do not re-invoke bench
-        device_id=device_id,
-        loader=loader,
-        artifact_hash=artifact_hash,
-        image_hash=image_hash,
-        host_probe=probe,
+    card = assemble_scorecard(
+        dest=dest, manifest=manifest, pack=pack, model=model, chosen_id=model_id,
+        skip_reason=args.skip_reason, device_id=device_id, loader=loader,
+        artifact_hash=artifact_hash, image_hash=image_hash, host_probe=probe,
     )
+    card["harness"]["stub"] = stub
+    card["inference_sustained"]["hot_window_s"] = hot_s
+    scorecard_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 
     schema_errors = check_file(
         scorecard_path,

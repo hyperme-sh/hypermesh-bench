@@ -183,7 +183,7 @@ def run_ttft(
     stub: bool = False,
     skip: bool = False,
     timeout_s: float = 60.0,
-    sleep_fn=time.sleep,
+    clock=time.monotonic,
 ) -> dict[str, Any]:
     if stub:
         payload = _not_run("stub; TTFT client not invoked", endpoint, hot_window_s)
@@ -195,7 +195,13 @@ def run_ttft(
         return payload
 
     if hot_window_s > 0:
-        sleep_fn(hot_window_s)
+        deadline = clock() + hot_window_s
+        while clock() < deadline:
+            warm = measure_one(endpoint, prompt=prompt, max_tokens=max_tokens, timeout_s=timeout_s)
+            if warm is None:
+                payload = _unavailable("workload stopped during hot window", endpoint, hot_window_s)
+                _write(out_path, payload)
+                return payload
 
     if not probe_endpoint(endpoint):
         # Still try one stream; probe miss is not a number source.

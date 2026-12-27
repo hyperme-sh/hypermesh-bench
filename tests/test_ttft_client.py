@@ -66,3 +66,14 @@ class UsageTest(unittest.TestCase):
             ):
                 sample = measure_one("http://localhost", prompt="probe", max_tokens=16, timeout_s=1)
                 self.assertEqual(sample["decode_tok_s"], expected)
+
+    def test_hot_window_generates_load_before_sampling(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch("ttft_client.probe_endpoint", return_value=True), patch(
+            "ttft_client.measure_one", return_value={"ttft_ms": 5, "decode_tok_s": 7}
+        ) as measure:
+            times = iter([0, 0, 300, 600])
+            result = run_ttft(out_path=Path(tmp) / "hot.json", hot_window_s=600, reps=1,
+                              clock=lambda: next(times))
+            self.assertEqual(measure.call_count, 3)
+            self.assertEqual(result["n_samples"], 1)
