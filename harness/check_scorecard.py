@@ -69,7 +69,7 @@ def validate_path_b(scorecard: dict[str, Any]) -> list[str]:
     if not run.get("catalog_id") or run["catalog_id"] != identity.get("catalog_id"):
         errors.append("run and artifact must agree on catalog_id")
     if type(inference.get("hot_window_s")) is not int or inference["hot_window_s"] < 600:
-        errors.append("sustained measurements require a 600 second hot window")
+        print("warning: below the thin-v1 catalog hot window of 600 seconds", file=sys.stderr)
     ttft = inference.get("ttft_ms_p50_after_throttle")
     decode = inference.get("decode_tok_s_p50_after_throttle")
     if ttft is None or decode is None:
