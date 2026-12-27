@@ -323,6 +323,9 @@ def run_soak(args: argparse.Namespace) -> int:
     manifest = load_yaml(manifest_path)
     pack = load_pack(pack_dir)
     class_id = args.class_id or _env("HM_CLASS_ID") or manifest.get("class_id") or pack.get("class_id") or DEFAULT_CLASS_ID
+    if manifest.get("class_id") and class_id != manifest["class_id"]:
+        manifest.pop("power_profile", None)
+        manifest.pop("nvpmodel_id", None)
     manifest["class_id"] = class_id
     manifest["backend"] = args.backend or manifest.get("backend") or pack.get("backend") or "cuda-jetson"
     try:
@@ -343,6 +346,10 @@ def run_soak(args: argparse.Namespace) -> int:
 
     ready = None
     if not stub:
+        if class_id in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin") and not args.no_nvpmodel:
+            from soak_gate import local_system
+            if local_system() == "jetson-agx-orin":
+                maybe_set_nvpmodel(int(pack.get("nvpmodel_id") or 2), stub=False)
         try:
             ready = assert_ready_for_soak(
                 device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
@@ -380,8 +387,6 @@ def run_soak(args: argparse.Namespace) -> int:
         print(msg)
         if not ok:
             return EXIT_SETUP
-        if not ready["facts"].get("system"):
-            maybe_set_nvpmodel(int(pack.get("nvpmodel_id") or 2), stub=False)
         if not skip_pull and not dest_exists:
             code = pull_gguf(model_id, models_dir, manifest_path)
             if code != 0:
@@ -532,6 +537,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device-id", default=None)
     parser.add_argument("--class-id", default=None)
     parser.add_argument("--backend", default=None)
+    parser.add_argument("--no-nvpmodel", action="store_true")
     parser.add_argument("--suite-id", default=None)
     parser.add_argument("--job-kind", default=None, help="Must be path_b when set")
     parser.add_argument("--out", type=Path, default=None)

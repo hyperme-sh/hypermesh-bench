@@ -65,7 +65,7 @@ def identify_system(os_name: str, arch: str, model: str) -> str | None:
     if arch not in ("aarch64", "arm64"):
         return None
     for token, system in (
-        ("orin nx", "seeed-j4012"), ("j4012", "seeed-j4012"),
+        ("agx orin", "jetson-agx-orin"), ("orin nx", "seeed-j4012"), ("j4012", "seeed-j4012"),
         ("thor", "thor"), ("rock 5 itx", "radxa-rock-5-itx-plus"),
         ("rock 5", "radxa-rock-5"), ("orion o6n", "radxa-orion-o6n"),
         ("dragon q8b", "radxa-dragon-q8b"), ("rz/v2h", "renesas-rz-v2h"),

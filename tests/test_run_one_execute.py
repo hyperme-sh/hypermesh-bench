@@ -156,6 +156,7 @@ class RuntimeCommandTest(unittest.TestCase):
                            out_dir=Path(tmp), class_id="radxa-rock-5",
                            backend="llama-cpp-cpu", host_probe={"system": "radxa-rock-5"})
             card = json.loads(path.read_text())
+            self.assertEqual(card["run"]["catalog_id"], "qwen2.5-3b")
             self.assertEqual(card["host"]["sku"], "radxa-rock-5")
             self.assertIsNone(card["memory"]["advertised_ram_gib"])
             self.assertIsNone(card["memory"]["bandwidth_class"])

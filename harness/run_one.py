@@ -233,7 +233,7 @@ def assemble_scorecard(
     probe = host_probe or _load_json(dest / "host_probe.json")
     if host["class_id"] not in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin"):
         host["sku"] = (probe or {}).get("system") or host["class_id"]
-        host.update(nvpmodel_id=None, power_mode=None, jetson_clocks=None)
+        host.update(nvpmodel_id=manifest.get("nvpmodel_id"), power_mode=manifest.get("power_profile"), jetson_clocks=None)
         scorecard["memory"].update(advertised_ram_gib=None, bandwidth_class=None,
                                    notes="Use measurements from the selected system.")
     if probe:
@@ -265,6 +265,9 @@ def run_one(
 ) -> Path:
     manifest = load_yaml(manifest_path)
     if class_id:
+        if manifest.get("class_id") and class_id != manifest["class_id"]:
+            manifest.pop("power_profile", None)
+            manifest.pop("nvpmodel_id", None)
         manifest["class_id"] = class_id
     if backend:
         manifest["backend"] = backend
