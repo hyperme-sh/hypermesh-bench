@@ -37,6 +37,25 @@ def _nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and value.strip() != "" and value != "TBD"
 
 
+def matrix_diagnostics(scorecard: dict[str, Any]) -> list[str]:
+    """Report matrix eligibility separately from Path B measurements."""
+    errors: list[str] = []
+    host = scorecard.get("host") or {}
+    identity = scorecard.get("identity") or {}
+    inference = scorecard.get("inference_sustained") or {}
+    run = scorecard.get("run") or {}
+    if run.get("skip_reason") or (scorecard.get("harness") or {}).get("stub"):
+        errors.append("skipped or stub run cannot qualify")
+    for key in ("class_id", "device_id"):
+        if not run.get(key) or run[key] != host.get(key):
+            errors.append(f"run and host must agree on {key}")
+    if not run.get("catalog_id") or run["catalog_id"] != identity.get("catalog_id"):
+        errors.append("run and artifact must agree on catalog_id")
+    if type(inference.get("hot_window_s")) is not int or inference["hot_window_s"] < 600:
+        errors.append("below the thin-v1 catalog hot window of 600 seconds")
+    return errors
+
+
 def validate_path_b(scorecard: dict[str, Any]) -> list[str]:
     """Enroll / certification rules. Does not invent a tok/s threshold."""
     errors: list[str] = []
@@ -60,16 +79,8 @@ def validate_path_b(scorecard: dict[str, Any]) -> list[str]:
     if host.get("backend") in ("cuda-jetson", "cuda-sm87") and host.get("nvpmodel_id") is None:
         errors.append("host.nvpmodel_id must be recorded")
 
-    run = scorecard.get("run") or {}
-    if run.get("skip_reason") or (scorecard.get("harness") or {}).get("stub"):
-        errors.append("skipped or stub run cannot qualify")
-    for key in ("class_id", "device_id"):
-        if not run.get(key) or run[key] != host.get(key):
-            errors.append(f"run and host must agree on {key}")
-    if not run.get("catalog_id") or run["catalog_id"] != identity.get("catalog_id"):
-        errors.append("run and artifact must agree on catalog_id")
-    if type(inference.get("hot_window_s")) is not int or inference["hot_window_s"] < 600:
-        print("warning: below the thin-v1 catalog hot window of 600 seconds", file=sys.stderr)
+    for warning in matrix_diagnostics(scorecard):
+        print(f"warning: {warning}", file=sys.stderr)
     ttft = inference.get("ttft_ms_p50_after_throttle")
     decode = inference.get("decode_tok_s_p50_after_throttle")
     if ttft is None or decode is None:

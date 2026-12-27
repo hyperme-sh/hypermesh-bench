@@ -3,16 +3,17 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "harness"))
-from check_scorecard import validate_path_b
+from check_scorecard import matrix_diagnostics, validate_path_b
 from map_llama_bench import empty_scorecard
 
 
 class MatrixScorecardTest(unittest.TestCase):
-    def test_rejects_cross_class_and_stub(self):
+    def test_diagnoses_cross_class_and_stub(self):
         card = empty_scorecard(device_id="device", catalog_id="model")
         card["host"]["class_id"] = "nx-volume"
         card["harness"]["stub"] = True
-        errors = validate_path_b(card)
+        errors = matrix_diagnostics(card)
+        self.assertNotIn("run and host must agree on class_id", validate_path_b(card))
         self.assertIn("run and host must agree on class_id", errors)
         self.assertIn("skipped or stub run cannot qualify", errors)
 
