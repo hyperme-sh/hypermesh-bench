@@ -167,7 +167,7 @@ def assemble_scorecard(
         harness_version=None,
     )
     host = scorecard["host"]
-    host["backend"] = manifest.get("backend", host["backend"])
+    host["backend"] = manifest.get("backend", pack.get("backend", host["backend"]))
     if host["backend"] not in ("cuda-jetson", "cuda-sm87"):
         host.update(nvpmodel_id=None, jetson_clocks=None, container_runtime=manifest.get("runtime", ""),
                     power_mode=manifest.get("power_profile"))
@@ -277,12 +277,16 @@ def run_one(
         if not (dest / "llama-bench.json").exists():
             write_placeholders(dest)
     else:
+        selected = loader or model.get("loader") or pack.get("loader_default") or "oci"
+        if selected == "oci" and not image:
+            raise SystemExit("OCI loader requires an admitted image")
+        pack["backend"] = manifest.get("backend", pack.get("backend", "cuda-jetson"))
         run_llama_bench(
             out_path=dest / "llama-bench.json",
             pack=pack,
             model_path=model_path,
             binary=binary,
-            image=image if ((loader or model.get("loader")) == "oci" and image) else None,
+            image=image if selected == "oci" else None,
             models_dir=models_dir,
             stub=False,
             require_bench=require_bench,
