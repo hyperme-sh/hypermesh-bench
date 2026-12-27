@@ -50,9 +50,7 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
         p_arg = str(prefill)
     n_arg = str(int(pack.get("gen_tokens") or 128))
     r_arg = str(int(pack.get("reps") or 5))
-    layers = 0 if pack.get("backend") == "llama-cpp-cpu" else int(pack.get("ngl", 99))
-    if layers <= 0 and pack.get("backend") != "llama-cpp-cpu":
-        raise ValueError("zero offload requires the explicit CPU backend")
+    layers = 0 if pack.get("backend") == "llama-cpp-cpu" else int(pack.get("ngl") or 99)
     ngl = str(layers)
     args = [
         "-p",

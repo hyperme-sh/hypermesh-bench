@@ -150,6 +150,13 @@ class RunOneExecuteTest(unittest.TestCase):
 
 
 class RuntimeCommandTest(unittest.TestCase):
+    def test_cpu_and_default_offload(self):
+        from run_llama_bench import pack_bench_args
+
+        for backend, expected in (("llama-cpp-cpu", "0"), ("cuda-jetson", "99")):
+            args = pack_bench_args({"backend": backend, "ngl": 0})
+            self.assertEqual(args[args.index("-ngl") + 1], expected)
+
     def test_devices_and_entrypoint(self):
         from unittest.mock import patch
         from run_llama_bench import run_oci
