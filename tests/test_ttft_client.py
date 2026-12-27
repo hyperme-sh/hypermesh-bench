@@ -50,3 +50,18 @@ class TtftClientTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UsageTest(unittest.TestCase):
+    def test_tokens_are_not_chunks(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from ttft_client import measure_one
+        chunk = b'data: {"choices":[{"delta":{"content":"multiple words"}}]}\n'
+        usage = b'data: {"choices":[],"usage":{"completion_tokens":9}}\n'
+        for trailer, expected in [(usage, 4.0), (b"", None)]:
+            with patch("urllib.request.urlopen", return_value=BytesIO(chunk * 2 + trailer)), patch(
+                "ttft_client.time.perf_counter", side_effect=[0, 1, 2, 3]
+            ):
+                sample = measure_one("http://localhost", prompt="probe", max_tokens=16, timeout_s=1)
+                self.assertEqual(sample["decode_tok_s"], expected)

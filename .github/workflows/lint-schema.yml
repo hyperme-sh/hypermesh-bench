@@ -26,6 +26,8 @@ jobs:
             | python3 harness/check_scorecard.py --schema schemas/scorecard.schema.json
       - name: Batch-12 pins + Product-2 catalog
         run: python3 harness/check_catalog.py
+      - name: Validate class and backend matrix
+        run: python3 harness/matrix.py | diff -u catalog/matrix.csv -
       - name: pull-gguf.sh accepts pinned sha256 (dry-run)
         run: |
           ./recipes/gguf/pull-gguf.sh --model-id llama-3.1-8b-q4 --dry-run \

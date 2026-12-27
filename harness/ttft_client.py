@@ -99,6 +99,7 @@ def measure_one(
             "model": "local",
             "messages": [{"role": "user", "content": prompt}],
             "stream": True,
+            "stream_options": {"include_usage": True},
             "max_tokens": max_tokens,
         }
     ).encode("utf-8")
@@ -110,10 +111,17 @@ def measure_one(
     )
     t0 = time.perf_counter()
     first: float | None = None
+    tokens = None
     chunks = 0
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             for raw in resp:
+                text = raw.decode("utf-8").strip().removeprefix("data:").strip()
+                if text.startswith("{"):
+                    usage = json.loads(text).get("usage") or {}
+                    count = usage.get("completion_tokens")
+                    if type(count) is int and count > 0:
+                        tokens = count
                 content = _sse_content(raw)
                 if not content:
                     continue
@@ -131,9 +139,9 @@ def measure_one(
     ttft_ms = (first - t0) * 1000.0
     decode: float | None = None
     duration = ended - first
-    if chunks > 1 and duration > 0:
-        decode = (chunks - 1) / duration
-    return {"ttft_ms": ttft_ms, "decode_tok_s": decode, "chunks": chunks}
+    if tokens is not None and tokens > 1 and duration > 0:
+        decode = (tokens - 1) / duration
+    return {"ttft_ms": ttft_ms, "decode_tok_s": decode, "chunks": chunks, "completion_tokens": tokens}
 
 
 def probe_endpoint(endpoint: str, timeout_s: float = 3.0) -> bool:
@@ -236,6 +244,7 @@ def run_ttft(
                 "ttft_ms": s.get("ttft_ms"),
                 "decode_tok_s": s.get("decode_tok_s"),
                 "chunks": s.get("chunks"),
+                "completion_tokens": s.get("completion_tokens"),
             }
             for s in samples
         ],
