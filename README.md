@@ -174,3 +174,5 @@ Null-allowed metrics include `usable_ram_gib`, `ttft_ms_p50_after_throttle`, `de
 ## Static analysis settings
 
 `sonar-project.properties` excludes `results/`, which holds frozen records of measured runs (the driver scripts exactly as they ran), and ignores the path, argument and URL taint rules for `harness/*.py`, whose inputs come from the operator's own command line. The schema lint installs its dependencies wheels-only.
+
+Use the PyYAML 6.0.5 wheels for the Python 3.12 Linux schema checks.
