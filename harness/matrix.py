@@ -6,6 +6,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = yaml.safe_load((ROOT / "models/agx64-batch12.yaml").read_text())["models"]
+DEVKIT = {m["id"]: m for m in yaml.safe_load((ROOT / "models/devkit-gguf.yaml").read_text())["models"]}
 CPU = "llama-cpp-cpu"
 VK = "llama-cpp-vulkan"
 CUDA = "cuda-jetson"
@@ -50,9 +51,9 @@ def rows():
                     "size_bytes": 18556689568, "quant": "Q4_K_M", "context": 32768,
                 })
             if system.startswith(("radxa-dragon", "radxa-rock-5-itx", "renesas")):
-                models.extend({"id": "qwen2.5-" + size} for size in ("0.5b", "1.5b"))
+                models.extend(DEVKIT["qwen2.5-" + size] for size in ("0.5b", "1.5b"))
             if system == "radxa-dragon-q8b":
-                models.append({"id": "qwen2.5-3b"})
+                models.append(DEVKIT["qwen2.5-3b"])
             for model in models:
                 for loader in (["oci", "gguf"] if backend == CUDA else ["gguf"]):
                     yield [system, "" if backend == "hip-rocm" else plane, backend, loader, "chat", model["id"],

@@ -168,7 +168,9 @@ class RuntimeCommandTest(unittest.TestCase):
                         pack={"backend": backend, "ngl": 99})
                 cmd = run.call_args.args[0]
                 self.assertEqual(cmd[3:cmd.index("--network=none")], flags)
-                self.assertIn("--entrypoint=llama-bench", cmd[:cmd.index("image")])
+                self.assertIn("--entrypoint=/bin/sh", cmd[:cmd.index("image")])
+                self.assertNotIn("--pull=never", cmd)
+                self.assertIn("LLAMA_BIN_DIR", cmd[cmd.index("-c") + 1])
                 self.assertEqual(cmd[cmd.index("-ngl") + 1],
                                  "0" if backend == "llama-cpp-cpu" else "99")
             run.reset_mock()

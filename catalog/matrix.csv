@@ -159,8 +159,8 @@ radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen-2.5-14b-q4,05244aa5d871c661c
 radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,gemma-2-27b-q4,a8874ad70a9d2ce99d6d41c25920b11bb330aecd,503a87ab47c9e7fb27545ec8592b4dc4493538bd47b397ceb3197e10a0370d23,16645381632,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen-2.5-32b-q4,2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6,2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e,19851336576,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,llama-3.1-70b-q4,83fb6e83d0a8aada42d499259bc929d922e9a558,f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5,42520398400,Q4_K_M,4096,record-on-device,skipped,signed runner pending
-radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,,,,,4096,record-on-device,skipped,source pin pending
+radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,9217f5db79a29953eb74d5343926648285ec7e67,74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db,491400032,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-rock-5-itx-plus,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,91cad51170dc346986eccefdc2dd33a9da36ead9,6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e,1117320736,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,llama-3.1-8b-q4,bf5b95e96dac0462e2a09145ec66cae9a3f12067,7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c,4920739232,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,llama-3.2-3b-q4,5ab33fa94d1d04e903623ae72c95d1696f09f9e8,6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff,2019377696,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,phi-3.5-mini-q4,6d70da17e749a471ccb62ade694486011a75cda3,e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5,2393232672,Q4_K_M,4096,record-on-device,skipped,signed runner pending
@@ -173,8 +173,8 @@ radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen-2.5-14b-q4,05244aa5d871c6
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,gemma-2-27b-q4,a8874ad70a9d2ce99d6d41c25920b11bb330aecd,503a87ab47c9e7fb27545ec8592b4dc4493538bd47b397ceb3197e10a0370d23,16645381632,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen-2.5-32b-q4,2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6,2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e,19851336576,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,llama-3.1-70b-q4,83fb6e83d0a8aada42d499259bc929d922e9a558,f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5,42520398400,Q4_K_M,4096,record-on-device,skipped,signed runner pending
-radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen2.5-0.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen2.5-1.5b,,,,,4096,record-on-device,skipped,source pin pending
+radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen2.5-0.5b,9217f5db79a29953eb74d5343926648285ec7e67,74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db,491400032,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-rock-5-itx-plus,,llama-cpp-vulkan,gguf,chat,qwen2.5-1.5b,91cad51170dc346986eccefdc2dd33a9da36ead9,6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e,1117320736,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-orion-o6n,,llama-cpp-cpu,gguf,chat,llama-3.1-8b-q4,bf5b95e96dac0462e2a09145ec66cae9a3f12067,7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c,4920739232,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-orion-o6n,,llama-cpp-cpu,gguf,chat,llama-3.2-3b-q4,5ab33fa94d1d04e903623ae72c95d1696f09f9e8,6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff,2019377696,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-orion-o6n,,llama-cpp-cpu,gguf,chat,phi-3.5-mini-q4,6d70da17e749a471ccb62ade694486011a75cda3,e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5,2393232672,Q4_K_M,4096,record-on-device,skipped,signed runner pending
@@ -199,8 +199,8 @@ renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen-2.5-14b-q4,05244aa5d871c661c80082a1
 renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,gemma-2-27b-q4,a8874ad70a9d2ce99d6d41c25920b11bb330aecd,503a87ab47c9e7fb27545ec8592b4dc4493538bd47b397ceb3197e10a0370d23,16645381632,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen-2.5-32b-q4,2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6,2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e,19851336576,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,llama-3.1-70b-q4,83fb6e83d0a8aada42d499259bc929d922e9a558,f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5,42520398400,Q4_K_M,4096,record-on-device,skipped,signed runner pending
-renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,,,,,4096,record-on-device,skipped,source pin pending
-renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,,,,,4096,record-on-device,skipped,source pin pending
+renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,9217f5db79a29953eb74d5343926648285ec7e67,74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db,491400032,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+renesas-rz-v2h,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,91cad51170dc346986eccefdc2dd33a9da36ead9,6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e,1117320736,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,llama-3.1-8b-q4,bf5b95e96dac0462e2a09145ec66cae9a3f12067,7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c,4920739232,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,llama-3.2-3b-q4,5ab33fa94d1d04e903623ae72c95d1696f09f9e8,6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff,2019377696,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,phi-3.5-mini-q4,6d70da17e749a471ccb62ade694486011a75cda3,e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5,2393232672,Q4_K_M,4096,record-on-device,skipped,signed runner pending
@@ -213,9 +213,9 @@ radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen-2.5-14b-q4,05244aa5d871c661c80082
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,gemma-2-27b-q4,a8874ad70a9d2ce99d6d41c25920b11bb330aecd,503a87ab47c9e7fb27545ec8592b4dc4493538bd47b397ceb3197e10a0370d23,16645381632,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen-2.5-32b-q4,2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6,2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e,19851336576,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,llama-3.1-70b-q4,83fb6e83d0a8aada42d499259bc929d922e9a558,f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5,42520398400,Q4_K_M,4096,record-on-device,skipped,signed runner pending
-radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-3b,,,,,4096,record-on-device,skipped,source pin pending
+radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-0.5b,9217f5db79a29953eb74d5343926648285ec7e67,74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db,491400032,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-1.5b,91cad51170dc346986eccefdc2dd33a9da36ead9,6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e,1117320736,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-dragon-q8b,,llama-cpp-cpu,gguf,chat,qwen2.5-3b,7dabda4d13d513e3e842b20f0d435c732f172cbe,626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d,2104932768,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,llama-3.1-8b-q4,bf5b95e96dac0462e2a09145ec66cae9a3f12067,7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c,4920739232,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,llama-3.2-3b-q4,5ab33fa94d1d04e903623ae72c95d1696f09f9e8,6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff,2019377696,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,phi-3.5-mini-q4,6d70da17e749a471ccb62ade694486011a75cda3,e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5,2393232672,Q4_K_M,4096,record-on-device,skipped,signed runner pending
@@ -228,9 +228,9 @@ radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen-2.5-14b-q4,05244aa5d871c661c80
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,gemma-2-27b-q4,a8874ad70a9d2ce99d6d41c25920b11bb330aecd,503a87ab47c9e7fb27545ec8592b4dc4493538bd47b397ceb3197e10a0370d23,16645381632,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen-2.5-32b-q4,2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6,2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e,19851336576,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,llama-3.1-70b-q4,83fb6e83d0a8aada42d499259bc929d922e9a558,f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5,42520398400,Q4_K_M,4096,record-on-device,skipped,signed runner pending
-radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-0.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-1.5b,,,,,4096,record-on-device,skipped,source pin pending
-radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-3b,,,,,4096,record-on-device,skipped,source pin pending
+radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-0.5b,9217f5db79a29953eb74d5343926648285ec7e67,74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db,491400032,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-1.5b,91cad51170dc346986eccefdc2dd33a9da36ead9,6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e,1117320736,Q4_K_M,4096,record-on-device,skipped,signed runner pending
+radxa-dragon-q8b,,llama-cpp-vulkan,gguf,chat,qwen2.5-3b,7dabda4d13d513e3e842b20f0d435c732f172cbe,626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d,2104932768,Q4_K_M,4096,record-on-device,skipped,signed runner pending
 renesas-rz-v2h,,drp-ai,drp-ai,classification,resnet50,,,,,,record-on-device,skipped,adapter and model pin pending
 renesas-rz-v2h,,drp-ai,drp-ai,classification,mobilenetv2,,,,,,record-on-device,skipped,adapter and model pin pending
 renesas-rz-v2h,,drp-ai,drp-ai,detection,yolov8n,,,,,,record-on-device,skipped,adapter and model pin pending
