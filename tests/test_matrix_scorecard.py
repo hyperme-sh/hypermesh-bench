@@ -22,6 +22,18 @@ class MatrixScorecardTest(unittest.TestCase):
         card["host"]["backend"] = "metal"
         self.assertFalse(any("nvpmodel" in e for e in validate_path_b(card)))
 
+    def test_unmeasured_catalog_row_cannot_become_sellable(self):
+        from unittest.mock import patch
+        from check_catalog import check_catalog, load_yaml
+
+        path = Path(__file__).resolve().parents[1] / "catalog/agx64.yaml"
+        catalog = load_yaml(path)
+        catalog["rows"][0].update(status="certified", certified=True, visibility="listed")
+        with patch("check_catalog.load_yaml", return_value=catalog):
+            errors = check_catalog(path)
+        self.assertTrue(any("requires a clean physical pass" in error for error in errors))
+        self.assertTrue(any("missing measurement usable_ram_gib" in error for error in errors))
+
     def test_certified_envelope_requires_the_same_device_class_and_artifact(self):
         from check_catalog import certified_errors
         row = {"class_id": "nx-volume", "catalog_id": "model", "backend": "cuda-jetson",
