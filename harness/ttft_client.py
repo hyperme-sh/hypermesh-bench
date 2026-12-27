@@ -112,13 +112,16 @@ def measure_one(
     t0 = time.perf_counter()
     first: float | None = None
     tokens = None
+    timings = {}
     chunks = 0
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             for raw in resp:
                 text = raw.decode("utf-8").strip().removeprefix("data:").strip()
                 if text.startswith("{"):
-                    usage = json.loads(text).get("usage") or {}
+                    event = json.loads(text)
+                    timings = event.get("timings") or timings
+                    usage = event.get("usage") or {}
                     count = usage.get("completion_tokens")
                     if type(count) is int and count > 0:
                         tokens = count
@@ -135,12 +138,16 @@ def measure_one(
         return None
     if first is None:
         return None
-    ended = time.perf_counter()
     ttft_ms = (first - t0) * 1000.0
     decode: float | None = None
-    duration = ended - first
-    if tokens is not None and tokens > 1 and duration > 0:
-        decode = (tokens - 1) / duration
+    # SSE events may batch multiple tokens. Only the runner knows how many
+    # predictions were timed after prefill, including for a single event.
+    elapsed = timings.get("predicted_ms")
+    predicted = timings.get("predicted_n")
+    if (tokens is not None and tokens > 1 and type(predicted) is int
+            and predicted in (tokens, tokens - 1)
+            and type(elapsed) in (float, int) and math.isfinite(elapsed) and elapsed > 0):
+        decode = predicted * 1000.0 / elapsed
     return {"ttft_ms": ttft_ms, "decode_tok_s": decode, "chunks": chunks, "completion_tokens": tokens}
 
 

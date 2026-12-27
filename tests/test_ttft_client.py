@@ -59,7 +59,8 @@ class UsageTest(unittest.TestCase):
         from ttft_client import measure_one
         chunk = b'data: {"choices":[{"delta":{"content":"multiple words"}}]}\n'
         usage = b'data: {"choices":[],"usage":{"completion_tokens":9}}\n'
-        for trailer, expected in [(usage, 4.0), (b"", None)]:
+        timing = b'data: {"timings":{"predicted_n":8,"predicted_ms":2000}}\n'
+        for trailer, expected in [(usage + timing, 4.0), (usage, None), (b"", None)]:
             with patch("urllib.request.urlopen", return_value=BytesIO(chunk * 2 + trailer)), patch(
                 "ttft_client.time.perf_counter", side_effect=[0, 1, 2, 3]
             ):
