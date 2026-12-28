@@ -370,6 +370,8 @@ def run_soak(args: argparse.Namespace) -> int:
         print(json.dumps({"passed": False, "unbenchable_reason": reason}))
         return EXIT_PATH_B_FAIL
 
+    if not stub and loader == "oci" and not (image or "").strip():
+        return unbenchable("oci_image_missing")
     if not stub and (backend not in DEVICES or (backend == "metal" and loader == "oci")):
         return unbenchable("unsupported_benchmark_runner")
 
@@ -445,8 +447,9 @@ def run_soak(args: argparse.Namespace) -> int:
         )
     except SystemExit as exc:
         print(exc, file=sys.stderr)
-        if not stub and backend != "llama-cpp-cpu":
-            return unbenchable("accelerator_measurement_failed")
+        if not stub:
+            reason = "cpu_measurement_failed" if backend == "llama-cpp-cpu" else "accelerator_measurement_failed"
+            return unbenchable(reason)
         return EXIT_SETUP
 
     initial = json.loads(scorecard_path.read_text(encoding="utf-8"))

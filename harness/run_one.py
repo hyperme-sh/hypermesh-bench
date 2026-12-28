@@ -295,10 +295,11 @@ def run_one(
         if not (dest / "llama-bench.json").exists():
             write_placeholders(dest)
     else:
-        selected = loader or model.get("loader") or pack.get("loader_default") or "oci"
-        if selected == "oci" and not image:
-            selected = "gguf"
-        loader = selected
+        if loader is None and binary is not None and not image:
+            loader = "gguf"
+        loader = loader or model.get("loader") or pack.get("loader_default") or "oci"
+        if loader == "oci" and not (image or "").strip():
+            raise SystemExit("OCI execution requires an image")
         pack["backend"] = manifest.get("backend", pack.get("backend", "cuda-jetson"))
         run_llama_bench(
             runner_identity=runner_identity,
@@ -306,7 +307,7 @@ def run_one(
             pack=pack,
             model_path=model_path,
             binary=binary,
-            image=image if selected == "oci" else None,
+            image=image if loader == "oci" else None,
             models_dir=models_dir,
             stub=False,
             require_bench=require_bench,

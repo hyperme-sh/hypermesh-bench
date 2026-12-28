@@ -33,7 +33,31 @@ class Phase1SoakTest(unittest.TestCase):
             self.assertEqual(accelerator_failure(backend, [dict(row, n_gpu_layers=0)]),
                              "accelerator_offload_missing")
             self.assertEqual(accelerator_failure(backend, []), "accelerator_measurement_missing")
-        self.assertIsNone(accelerator_failure("llama-cpp-cpu", [{"n_gpu_layers": 0}]))
+
+    def test_cpu_requires_measured_cpu_cells(self):
+        from run_llama_bench import accelerator_failure
+
+        cpu = "llama-cpp-cpu"
+        row = {"devices": "none", "n_gpu_layers": 0}
+        self.assertIsNone(accelerator_failure(cpu, [row]))
+        self.assertEqual(accelerator_failure(cpu, {"status": "not_run", "results": []}),
+                         "cpu_measurement_missing")
+        self.assertEqual(accelerator_failure(cpu, [row, dict(row, devices="CUDA0")]),
+                         "cpu_device_mismatch")
+        self.assertEqual(accelerator_failure(cpu, [dict(row, n_gpu_layers=1)]),
+                         "cpu_offload_mismatch")
+
+    def test_missing_oci_image_never_starts_native_runner(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HM_IMAGE_DIGEST": ""}), patch(
+            "phase1_soak.assert_ready_for_soak", return_value={"device_id": "fixture"}
+        ), patch("phase1_soak.run_one") as run:
+            code = phase1_main(["--out", tmp, "--loader", "oci"])
+            self.assertEqual(code, 2)
+            run.assert_not_called()
+            result = json.loads((Path(tmp) / "llama-3.1-8b-q4/job_result.json").read_text())
+            self.assertEqual(result["unbenchable_reason"], "oci_image_missing")
+            self.assertFalse(result["passed"])
+            self.assertNotIn("sell_state", result)
 
     def test_vendor_job_does_not_run_llama_bench(self):
         with tempfile.TemporaryDirectory() as tmp, patch(
