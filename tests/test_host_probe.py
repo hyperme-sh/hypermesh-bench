@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "harness"))
@@ -19,6 +20,30 @@ from map_llama_bench import empty_scorecard  # noqa: E402
 
 
 class HostProbeTest(unittest.TestCase):
+    def test_linux_profile_without_jetson_commands(self):
+        with patch("host_probe.sys.platform", "linux"), patch(
+            "host_probe._read_text", side_effect=lambda path: "balanced" if path.name == "platform_profile" else None
+        ), patch("host_probe._run") as command:
+            probe = collect(class_id="amd-ryzen-ai-max-395")
+            command.assert_not_called()
+            self.assertEqual(probe["power_mode"], "balanced")
+            for field in ("nvpmodel_id", "jetson_clocks", "cuda", "jetpack_l4t"):
+                self.assertIsNone(probe[field])
+
+    def test_apple_active_mode_or_unknown(self):
+        with patch("host_probe.sys.platform", "darwin"), patch("host_probe._run") as command:
+            command.return_value = (0, " lowpowermode 0\n powermode 2\n", "")
+            self.assertEqual(collect(class_id="apple-silicon")["power_mode"], "powermode=2")
+            command.assert_called_once_with(["/usr/bin/pmset", "-g", "live"])
+            command.return_value = (1, "", "")
+            self.assertIsNone(collect(class_id="darwin-arm64-lab")["power_mode"])
+
+    def test_nx_queries_device_mode(self):
+        with patch("host_probe.probe_nvpmodel", return_value=(0, "MAXN", "raw")):
+            probe = collect(class_id="nx-volume")
+            self.assertEqual(probe["nvpmodel_id"], 0)
+            self.assertEqual(probe["power_mode"], "MAXN")
+
     def test_missing_tegra_release_is_null(self) -> None:
         self.assertIsNone(probe_l4t(release_path=Path("/no/such/nv_tegra_release")))
 
