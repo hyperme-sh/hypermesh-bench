@@ -13,3 +13,9 @@ legacy reports cannot establish those counters. Missing observations fail conver
 Host checks the run ID, binds the assignment and independently observes the file,
 runtime, compiled artifact and native collector identities. Oracles verifies the
 measurements and signs. Plane decides publication. No signing key belongs here.
+
+During non-Jetson Linux hot runs the harness writes linux-telemetry.jsonl
+once per second. CPU busy time is host-wide. RSS belongs to the soak process
+unless HM_SERVER_PID identifies the local server in the same PID namespace.
+Missing readings stay null or absent. Thermal zones and hwmon power inputs
+are diagnostic sensors. They cannot replace a wall meter or grant approval.
