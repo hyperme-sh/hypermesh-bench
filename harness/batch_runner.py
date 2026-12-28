@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the AGX batch manifest. Never fill tok/s from TOPS or blogs.
+"""Run a batch manifest for a selected class and backend. Never fill tok/s from TOPS or blogs.
 
 Phase 0: writes a null scorecard per model and a batch-summary.json.
 70B (skip_on_oom) is recorded as a conditional row, not auto-failed.
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESS = Path(__file__).resolve().parent
 sys.path.insert(0, str(HARNESS))
 
-from run_one import run_one  # noqa: E402
+from run_one import load_pack, run_one  # noqa: E402
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -51,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         default=ROOT / "models" / "agx64-batch12.yaml",
     )
     parser.add_argument("--pack", type=Path, default=ROOT / "packs" / "thin-v1")
+    parser.add_argument("--class-id")
+    parser.add_argument("--backend")
+    parser.add_argument("--loader", choices=("oci", "gguf"))
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
         "--only",
@@ -65,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     manifest = load_yaml(args.manifest)
+    pack = load_pack(args.pack)
+    class_id = args.class_id or manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb"
+    backend = args.backend or manifest.get("backend") or pack.get("backend") or "cuda-jetson"
+    same_class = class_id == manifest.get("class_id")
+    jetson = backend in ("cuda-jetson", "cuda-sm87")
     models = list(manifest.get("models") or [])
     first_id = manifest.get("first_model_id") or "llama-3.1-8b-q4"
     models = sort_models(models, first_id)
@@ -77,9 +85,10 @@ def main(argv: list[str] | None = None) -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {
-        "class_id": manifest.get("class_id"),
-        "power_profile": manifest.get("power_profile") or "30W",
-        "nvpmodel_id": manifest.get("nvpmodel_id") or 2,
+        "class_id": class_id,
+        "backend": backend,
+        "power_profile": manifest.get("power_profile") if same_class else None,
+        "nvpmodel_id": manifest.get("nvpmodel_id") if same_class and jetson else None,
         "numbers_policy": (
             "Do not invent tok/s. Leave null until measured on this class + pack + image."
         ),
@@ -112,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             scorecard_path = run_one(
                 manifest_path=args.manifest,
+                class_id=class_id,
+                backend=backend,
+                loader=args.loader,
                 pack_dir=args.pack,
                 model_id=model_id,
                 out_dir=args.out,
