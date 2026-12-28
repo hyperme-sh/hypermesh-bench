@@ -18,4 +18,4 @@ During non-Jetson Linux hot runs the harness writes linux-telemetry.jsonl
 once per second. CPU busy time is host-wide. RSS belongs to the soak process
 unless HM_SERVER_PID identifies the local server in the same PID namespace.
 Missing readings stay null or absent. Thermal zones and hwmon power inputs
-are diagnostic sensors and never supply wall-meter or approval evidence.
+are diagnostic sensors. They cannot replace a wall meter or grant approval.

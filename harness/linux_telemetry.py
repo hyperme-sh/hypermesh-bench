@@ -1,4 +1,4 @@
-"""Best-effort Linux diagnostics, separate from metered scorecard evidence."""
+"""Best-effort Linux diagnostics, separate from metered scorecard readings."""
 from __future__ import annotations
 
 import json
