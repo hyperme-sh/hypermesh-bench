@@ -21,6 +21,32 @@ from phase1_soak import EXIT_SETUP, EXIT_SKIP, main as phase1_main, pull_gguf, r
 
 
 class Phase1SoakTest(unittest.TestCase):
+    def test_device_report_must_match_each_accelerated_cell(self):
+        from run_llama_bench import accelerator_failure
+
+        for backend, device in [("metal", "MTL0"), ("cuda-jetson", "CUDA0"),
+                                ("hip-rocm", "ROCm0"), ("llama-cpp-vulkan", "Vulkan0")]:
+            row = {"devices": device, "n_gpu_layers": 99}
+            self.assertIsNone(accelerator_failure(backend, {"results": [row]}))
+            self.assertEqual(accelerator_failure(backend, [row, dict(row, devices="none")]),
+                             "accelerator_device_mismatch")
+            self.assertEqual(accelerator_failure(backend, [dict(row, n_gpu_layers=0)]),
+                             "accelerator_offload_missing")
+            self.assertEqual(accelerator_failure(backend, []), "accelerator_measurement_missing")
+        self.assertIsNone(accelerator_failure("llama-cpp-cpu", [{"n_gpu_layers": 0}]))
+
+    def test_vendor_job_does_not_run_llama_bench(self):
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "phase1_soak.assert_ready_for_soak", return_value={"device_id": "fixture"}
+        ), patch("phase1_soak.run_one") as run:
+            code = phase1_main(["--out", tmp, "--backend", "rknn", "--class-id", "radxa-rock-5-itx-plus"])
+            self.assertEqual(code, 2)
+            run.assert_not_called()
+            result = json.loads((Path(tmp) / "llama-3.1-8b-q4/job_result.json").read_text())
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["unbenchable_reason"], "unsupported_benchmark_runner")
+            self.assertNotIn("sell_state", result)
+
     def test_pull_refuses_a_model_id_that_is_not_a_slug(self) -> None:
         with patch("phase1_soak.subprocess.run") as run:
             with self.assertRaisesRegex(ValueError, "Invalid model ID"):

@@ -139,3 +139,9 @@ Native and OCI llama-bench invocations use the Host device selectors CUDA0,
 ROCm0, Vulkan0 and MTL0. Explicit CPU jobs use device none and zero GPU
 layers. These arguments describe the requested device. They do not certify
 which device ran the workload.
+
+For accelerator soaks, each llama-bench cell must report the assigned device
+and positive GPU layers. Missing measurements, CPU fallback or a different
+device produce a failed job_result.json with an unbenchable_reason before the
+hot window. A vendor job without an adapter returns unsupported_benchmark_runner
+instead of invoking llama-bench. Bench never changes the owner's selling state.
