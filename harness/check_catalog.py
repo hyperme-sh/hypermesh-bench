@@ -8,6 +8,7 @@ row that is not status=certified. Does not download weights.
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import sys
 from pathlib import Path
@@ -67,6 +68,9 @@ def check_batch(path: Path) -> list[str]:
             errors.append(f"{path}: {mid}: sha256 must be 64 hex (got {sha!r})")
         if sha in ("TBD", "<pin>", None, ""):
             errors.append(f"{path}: {mid}: sha256 is unpinned")
+        revision = str(row.get("revision") or "")
+        if not re.fullmatch("[0-9a-f]{40}", revision) or f"/resolve/{revision}/" not in str(row.get("url") or ""):
+            print(f"warning: {path}: {mid}: missing immutable source revision", file=sys.stderr)
         if not row.get("url"):
             errors.append(f"{path}: {mid}: missing url")
         if not row.get("file"):
@@ -77,6 +81,40 @@ def check_batch(path: Path) -> list[str]:
     first = manifest.get("first_model_id")
     if first != "llama-3.1-8b-q4":
         errors.append(f"{path}: first_model_id must be llama-3.1-8b-q4")
+    return errors
+
+
+def certified_errors(row: dict[str, Any], card: dict[str, Any]) -> list[str]:
+    """Validate the published envelope against its specific catalog assignment."""
+    errors = []
+    for key in ("class_id", "catalog_id", "backend", "loader"):
+        if not row.get(key) or row[key] != card.get(key):
+            errors.append(f"mismatched {key}")
+    if (row.get("certified") is not True or row.get("visibility") != "listed"
+            or card.get("passed") is not True or card.get("stub") is not False
+            or card.get("unexpected_restart") is not False or card.get("oom") is not False):
+        errors.append("requires a clean physical pass")
+    if card.get("artifact_hash") != (row.get("artifact") or {}).get("sha256"):
+        errors.append("model hash mismatch")
+    image = card.get("image_hash")
+    if (not isinstance(image, str) or image != row.get("runtime_digest")
+            or not re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", image)):
+        errors.append("runtime digest mismatch")
+    profile = row.get("power_profile")
+    if not isinstance(profile, dict) or not profile or card.get("power_profile") != profile:
+        errors.append("mismatched power profile")
+    if card.get("power_method") != "wall_meter" or not card.get("thermal_method"):
+        errors.append("missing measurement method")
+    for key in ("usable_ram_gib", "ram_after_load_gib", "wall_watts_load", "junction_c_max",
+                "ttft_ms_p50_after_throttle", "ttft_ms_p95_after_throttle",
+                "decode_tok_s_p50_after_throttle", "decode_tok_s_p95_after_throttle"):
+        value = card.get(key)
+        if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+            errors.append(f"missing measurement {key}")
+    for key, minimum in (("hot_window_s", 600), ("context_fit_no_swap", row.get("advertised_context"))):
+        value = card.get(key)
+        if type(value) is not int or type(minimum) is not int or minimum <= 0 or value < minimum:
+            errors.append(f"insufficient {key}")
     return errors
 
 
@@ -101,12 +139,6 @@ def check_catalog(path: Path, batch: dict[str, Any] | None = None) -> list[str]:
     first = rows[0]
     if first.get("catalog_id") != "llama-3.1-8b-q4":
         errors.append(f"{path}: first row must be llama-3.1-8b-q4")
-    if first.get("status") != "soak_pending":
-        errors.append(f"{path}: llama-3.1-8b-q4 status must be soak_pending until soak")
-    if first.get("certified") is True:
-        errors.append(f"{path}: llama-3.1-8b-q4 must not be certified before soak")
-    if first.get("visibility") == "listed":
-        errors.append(f"{path}: listed visibility only after certified")
     if first.get("advertised_context") != 4096:
         errors.append(f"{path}: llama-3.1-8b-q4 advertised_context must start at 4096")
     notes = str(first.get("advertised_context_notes") or "")
@@ -148,7 +180,13 @@ def check_catalog(path: Path, batch: dict[str, Any] | None = None) -> list[str]:
         if not isinstance(sha, str) or not SHA256_RE.match(sha):
             errors.append(f"{path}: {cid}: artifact.sha256 must be 64 hex")
         scorecard = row.get("scorecard") or {}
-        for key in MEASURED_KEYS:
+        if status == "certified":
+            # The catalog sell_rule requires measured, pinned envelopes.
+            # Advisory compatibility diagnostics never grant certification.
+            errors.extend(f"{path}: {cid}: {msg}" for msg in certified_errors(row, scorecard))
+        if row.get("class_id") != catalog.get("class_id"):
+            print(f"warning: {path}: {cid}: mismatched catalog class", file=sys.stderr)
+        for key in (() if status == "certified" else MEASURED_KEYS):
             if key in scorecard and scorecard[key] is not None:
                 errors.append(
                     f"{path}: {cid}: scorecard.{key} must be null until measured "

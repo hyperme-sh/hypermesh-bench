@@ -19,8 +19,10 @@ This script does not POST and does not invent tok/s, watts, or hashes.
 Options:
   --model-id ID          Default: llama-3.1-8b-q4 (or HM_CATALOG_ID)
   --pack DIR             Default: packs/thin-v1
-  --device-id UUID       Must be enrolled known host AGX64-1 on a real soak.
+  --device-id UUID       Must match local Host enrollment.
                          HM_DEVICE_ID alone does not enroll or skip preflight.
+  --class-id ID          Matrix system or Plane class
+  --backend NAME         Requested runtime backend
   --out DIR              Default: out/$(hostname)-$(date +%Y%m%d) or HM_OUT_DIR
   --loader gguf|oci      Default: gguf (or HM_LOADER). oci needs --image / HM_IMAGE_DIGEST
   --image REF            Thin runtime image (no baked GGUF)
@@ -60,8 +62,6 @@ On ~9.9 GiB free: pull GGUF once + thin runtime image. Do not bake+duplicate.
 EOF
 }
 
-STUB=0
-NO_NVP=0
 FORWARD=()
 
 while [[ $# -gt 0 ]]; do
@@ -71,15 +71,14 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     --stub)
-      STUB=1
       FORWARD+=(--stub)
       shift
       ;;
     --no-nvpmodel)
-      NO_NVP=1
+      FORWARD+=(--no-nvpmodel)
       shift
       ;;
-    --out|--model-id|--pack|--device-id|--class-id|--suite-id|--job-kind|--models-dir|--loader|--image|--completions-url|--hot-window-s|--skip-reason|--manifest)
+    --out|--model-id|--pack|--device-id|--class-id|--backend|--suite-id|--job-kind|--models-dir|--loader|--image|--completions-url|--hot-window-s|--skip-reason|--manifest)
       FORWARD+=("$1")
       if [[ $# -lt 2 ]]; then
         echo "error: $1 requires a value" >&2
@@ -100,19 +99,5 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "$STUB" -ne 1 && "$NO_NVP" -ne 1 ]]; then
-  if command -v nvpmodel >/dev/null 2>&1; then
-    if [[ "${EUID}" -eq 0 ]]; then
-      nvpmodel -m 2 || echo "warning: nvpmodel -m 2 failed" >&2
-    elif command -v sudo >/dev/null 2>&1; then
-      sudo nvpmodel -m 2 || echo "warning: sudo nvpmodel -m 2 failed" >&2
-    fi
-  fi
-fi
-
-# Real soaks fail closed before the driver. --stub does not start a bench.
-if [[ "$STUB" -ne 1 ]]; then
-  "$PYTHON" "$ROOT/harness/agx_preflight.py" || exit 3
-fi
-
+# The driver checks enrollment and the selected hardware before execution.
 exec "$PYTHON" "$ROOT/harness/phase1_soak.py" "${FORWARD[@]}"

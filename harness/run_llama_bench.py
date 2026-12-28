@@ -2,7 +2,7 @@
 """Invoke llama-bench (native or OCI) and write llama-bench.json.
 
 Never invent tok/s. If the binary is missing, write a not_run stub
-(or fail when --require-bench). Runtime is --runtime=nvidia only.
+(or fail when --require-bench). OCI devices follow the requested backend.
 """
 
 from __future__ import annotations
@@ -50,7 +50,8 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
         p_arg = str(prefill)
     n_arg = str(int(pack.get("gen_tokens") or 128))
     r_arg = str(int(pack.get("reps") or 5))
-    ngl = str(int(pack.get("ngl") or 99))
+    layers = 0 if pack.get("backend") == "llama-cpp-cpu" else int(pack.get("ngl") or 99)
+    ngl = str(layers)
     args = [
         "-p",
         p_arg,
@@ -63,7 +64,7 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
         "--output-format",
         "json",
     ]
-    if pack.get("flash_attn", True):
+    if layers and pack.get("flash_attn", True):
         args.extend(["-fa", "1"])
     return args
 
@@ -159,25 +160,40 @@ def run_oci(
     timeout_s: int = 3600,
     require_bench: bool = True,
 ) -> tuple[int, Any, str]:
+    devices = {
+        "cuda-jetson": ["--runtime=nvidia"],
+        "cuda-sm87": ["--runtime=nvidia"],
+        "llama-cpp-cpu": [],
+        "llama-cpp-vulkan": ["--device=/dev/dri"],
+        "hip-rocm": ["--device=/dev/dri", "--device=/dev/kfd"],
+    }.get(pack.get("backend", "cuda-jetson"))
+    if devices is None:
+        print("warning: unrecognized backend, using the existing NVIDIA OCI profile", file=sys.stderr)
+        devices = ["--runtime=nvidia"]
     if not shutil.which("docker"):
         return 1, None, "docker not found"
     try:
         rel = model_path.resolve().relative_to(models_dir.resolve())
         container_model = f"/models/{rel.as_posix()}"
+        mount = f"{models_dir.resolve()}:/models:ro"
     except ValueError:
-        container_model = f"/models/{model_path.name}"
+        container_model = "/models/model.gguf"
+        mount = f"{model_path.resolve()}:{container_model}:ro"
     cmd = [
         "docker",
         "run",
         "--rm",
-        "--runtime=nvidia",
-        "--network",
-        "host",
+        *devices,
+        "--network=none" if pack.get("isolate_network") else "--network=host",
+        "--entrypoint=/bin/sh",
         "-v",
-        f"{models_dir.resolve()}:/models:ro",
+        mount,
         "-e",
         f"REQUIRE_BENCH={'1' if require_bench else '0'}",
+        "--",
         image,
+        "-c",
+        'exec "${LLAMA_BIN_DIR:+${LLAMA_BIN_DIR}/}llama-bench" "$@"',
         "llama-bench",
         "-m",
         container_model,
@@ -253,7 +269,7 @@ def run_llama_bench(
             extra_args=extra_args,
             require_bench=require_bench,
         )
-        if parsed is not None:
+        if code == 0 and parsed is not None:
             write_json(out_path, parsed)
             return parsed if isinstance(parsed, dict) else {"results": parsed}
         reason = err or f"oci llama-bench exited {code} with non-JSON stdout"
@@ -279,7 +295,7 @@ def run_llama_bench(
     code, parsed, err = run_native(
         bench, model_path=model_path, pack=pack, extra_args=extra_args
     )
-    if parsed is not None:
+    if code == 0 and parsed is not None:
         write_json(out_path, parsed)
         return parsed if isinstance(parsed, dict) else {"results": parsed}
     reason = err or f"llama-bench exited {code} with non-JSON stdout"

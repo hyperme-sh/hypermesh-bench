@@ -74,7 +74,7 @@
         "cuda": { "type": ["string", "null"] },
         "container_runtime": { "type": "string" },
         "backend": { "type": "string" },
-        "loader": { "type": "string", "enum": ["oci", "gguf"] },
+        "loader": { "type": "string", "enum": ["oci", "gguf", "rkllm", "rknn", "qnn-genie", "qnn-onnx", "drp-ai"] },
         "power_mode": { "type": ["string", "null"] },
         "nvpmodel_id": { "type": ["integer", "null"] },
         "jetson_clocks": { "type": ["boolean", "null"] },
@@ -122,10 +122,10 @@
         "notes"
       ],
       "properties": {
-        "advertised_ram_gib": { "type": "number" },
+        "advertised_ram_gib": { "type": ["number", "null"] },
         "usable_ram_gib": { "$ref": "#/$defs/nullableNumber" },
         "ram_after_load_gib": { "$ref": "#/$defs/nullableNumber" },
-        "bandwidth_class": { "type": "string" },
+        "bandwidth_class": { "type": ["string", "null"] },
         "precision": { "type": ["string", "null"] },
         "context_fit_no_swap": { "type": ["integer", "null"] },
         "kv_headroom_gib": { "$ref": "#/$defs/nullableNumber" },
@@ -229,6 +229,7 @@
       "properties": {
         "name": { "type": ["string", "null"] },
         "version": { "type": ["string", "null"] },
+        "stub": { "type": "boolean" },
         "raw_outputs": {
           "type": "array",
           "items": { "type": "string" }

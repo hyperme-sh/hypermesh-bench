@@ -2,7 +2,7 @@
 
 Model and harness soak for Hypermesh host certification.
 
-**AGX first.** This repo is the public pull-and-run layout for NVIDIA Jetson AGX Orin 64GB (`class_id: fyber-agx-orin-64gb`). Other classes wait until this box has a real soak.
+[Benchmark matrix](catalog/matrix.csv) covers the target systems and backends. Every row is private until a matching signed runtime and sustained physical result qualify it. The existing AGX harness remains the reference implementation.
 
 Harness scripts are Apache-2.0. Model weights stay under their upstream licenses. Do not commit `.gguf` files.
 
@@ -127,7 +127,7 @@ docker run --rm --runtime=nvidia --network host \
   -e REQUIRE_BENCH=1 \
   -v /var/lib/hypermesh/models:/models:ro \
   -v /var/lib/hypermesh/out:/out \
-  ghcr.io/fyberlabs/hypermesh-llama:agx64-jp-thin \
+  ghcr.io/hyperme-sh/llama-runtime:latest \
   llama-bench -m /models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf \
     -p 512,2048 -n 128 -r 5 -ngl 99 -fa 1
 ```

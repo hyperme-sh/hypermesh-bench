@@ -74,6 +74,7 @@ class Phase1SoakTest(unittest.TestCase):
             self.assertEqual(errors, [])
 
             card = json.loads(scorecard_path.read_text(encoding="utf-8"))
+            self.assertTrue(card["harness"]["stub"])
             inf = card["inference_sustained"]
             self.assertIsNone(inf["ttft_ms_p50_after_throttle"])
             self.assertIsNone(inf["decode_tok_s_p50_after_throttle"])

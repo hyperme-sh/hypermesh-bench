@@ -166,6 +166,13 @@ def assemble_scorecard(
         harness_name="llama-bench",
         harness_version=None,
     )
+    host = scorecard["host"]
+    host["backend"] = manifest.get("backend", pack.get("backend", host["backend"]))
+    if host["backend"] not in ("cuda-jetson", "cuda-sm87"):
+        host.update(nvpmodel_id=None, jetson_clocks=None, container_runtime=manifest.get("runtime", ""),
+                    power_mode=manifest.get("power_profile"))
+    elif manifest.get("class_id") != "fyber-agx-orin-64gb":
+        host.update(nvpmodel_id=manifest.get("nvpmodel_id"), power_mode=manifest.get("power_profile"))
     scorecard["run"]["started_at"] = now
     scorecard["run"]["ended_at"] = now
     scorecard["harness"]["raw_outputs"] = [
@@ -224,6 +231,11 @@ def assemble_scorecard(
         reliability["path_b"] = rel_file["path_b"]
 
     probe = host_probe or _load_json(dest / "host_probe.json")
+    if host["class_id"] not in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin"):
+        host["sku"] = (probe or {}).get("system") or host["class_id"]
+        host.update(nvpmodel_id=manifest.get("nvpmodel_id"), power_mode=manifest.get("power_profile"), jetson_clocks=None)
+        scorecard["memory"].update(advertised_ram_gib=None, bandwidth_class=None,
+                                   notes="Use measurements from the selected system.")
     if probe:
         apply_to_scorecard(scorecard, probe)
 
@@ -236,6 +248,8 @@ def run_one(
     pack_dir: Path,
     model_id: str | None,
     out_dir: Path,
+    class_id: str | None = None,
+    backend: str | None = None,
     skip_reason: str | None = None,
     stub: bool = True,
     require_bench: bool = False,
@@ -250,6 +264,13 @@ def run_one(
     host_probe: dict[str, Any] | None = None,
 ) -> Path:
     manifest = load_yaml(manifest_path)
+    if class_id:
+        if manifest.get("class_id") and class_id != manifest["class_id"]:
+            manifest.pop("power_profile", None)
+            manifest.pop("nvpmodel_id", None)
+        manifest["class_id"] = class_id
+    if backend:
+        manifest["backend"] = backend
     pack = load_pack(pack_dir)
     chosen_id = model_id or manifest.get("first_model_id") or "llama-3.1-8b-q4"
     if not isinstance(chosen_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", chosen_id):
@@ -261,7 +282,10 @@ def run_one(
 
     ready: dict[str, Any] | None = None
     if not stub:
-        ready = assert_ready_for_soak(device_id)
+        ready = assert_ready_for_soak(
+            device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
+            backend=manifest.get("backend", pack.get("backend", "cuda-jetson")),
+        )
         device_id = str(ready["device_id"])
 
     dest.mkdir(parents=True, exist_ok=True)
@@ -270,12 +294,17 @@ def run_one(
         if not (dest / "llama-bench.json").exists():
             write_placeholders(dest)
     else:
+        selected = loader or model.get("loader") or pack.get("loader_default") or "oci"
+        if selected == "oci" and not image:
+            selected = "gguf"
+        loader = selected
+        pack["backend"] = manifest.get("backend", pack.get("backend", "cuda-jetson"))
         run_llama_bench(
             out_path=dest / "llama-bench.json",
             pack=pack,
             model_path=model_path,
             binary=binary,
-            image=image if ((loader or model.get("loader")) == "oci" and image) else None,
+            image=image if selected == "oci" else None,
             models_dir=models_dir,
             stub=False,
             require_bench=require_bench,
@@ -311,6 +340,7 @@ def run_one(
         host_probe=host_probe,
     )
 
+    scorecard["harness"]["stub"] = stub
     dest_scorecard = dest / "scorecard.json"
     dest_scorecard.write_text(json.dumps(scorecard, indent=2) + "\n", encoding="utf-8")
     return dest_scorecard
