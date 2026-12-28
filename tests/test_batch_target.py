@@ -82,3 +82,32 @@ class TargetTest(unittest.TestCase):
             code = soak(["--stub", "--out", tmp, "--model-id", "llama-3.1-8b-q4-nx",
                          "--manifest", str(ROOT / "models" / "agx64-batch12.yaml")])
             self.assertEqual(code, EXIT_SETUP)
+
+    def test_nx_batch_selects_each_models_manifest(self):
+        nx = "llama-3.1-8b-q4-nx"
+        shared = "llama-3.2-3b-q4"
+        for args, expected in [
+            (["--class-id", "seeed-j4012", "--first-only"], [nx]),
+            (["--only", nx], [nx]),
+            (["--class-id", "nx-volume", "--only", f"{nx},{shared}"], [nx, shared]),
+        ]:
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(batch_runner.main(["--out", tmp, *args]), 0)
+                summary = json.loads((Path(tmp) / "batch-summary.json").read_text())
+                self.assertEqual([row["id"] for row in summary["results"]], expected)
+                self.assertIsNone(summary["nvpmodel_id"])
+                for model in expected:
+                    card = json.loads((Path(tmp) / model / "scorecard.json").read_text())
+                    self.assertEqual(card["host"]["class_id"], summary["class_id"])
+                    self.assertIsNone(card["host"]["power_mode"])
+                    self.assertTrue(card["harness"]["stub"])
+
+    def test_single_cli_nx_model_and_explicit_manifest(self):
+        nx = "llama-3.1-8b-q4-nx"
+        with tempfile.TemporaryDirectory() as tmp:
+            args = ["--out", tmp, "--stub", "--model-id", nx]
+            self.assertEqual(run_one.main(args), 0)
+            card = json.loads((Path(tmp) / nx / "scorecard.json").read_text())
+            self.assertEqual(card["host"]["class_id"], "nx-volume")
+            with self.assertRaisesRegex(SystemExit, "model id not in manifest"):
+                run_one.main(args + ["--manifest", str(ROOT / "models" / "agx64-batch12.yaml")])

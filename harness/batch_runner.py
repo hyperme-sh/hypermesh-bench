@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESS = Path(__file__).resolve().parent
 sys.path.insert(0, str(HARNESS))
 
-from run_one import load_pack, run_one  # noqa: E402
+from run_one import default_manifest, load_pack, run_one  # noqa: E402
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=ROOT / "models" / "agx64-batch12.yaml",
+        default=None,
     )
     parser.add_argument("--pack", type=Path, default=ROOT / "packs" / "thin-v1")
     parser.add_argument("--class-id")
@@ -67,20 +67,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    manifest = load_yaml(args.manifest)
+    wanted = {part.strip() for part in (args.only or "").split(",") if part.strip()}
+    nx_id = "llama-3.1-8b-q4-nx"
+    requested = nx_id if nx_id in wanted and not args.first_only else None
+    primary = args.manifest or default_manifest(requested, args.class_id)
+    manifest = load_yaml(primary)
     pack = load_pack(args.pack)
     class_id = args.class_id or manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb"
     backend = args.backend or manifest.get("backend") or pack.get("backend") or "cuda-jetson"
     same_class = class_id == manifest.get("class_id")
     jetson = backend in ("cuda-jetson", "cuda-sm87")
     models = list(manifest.get("models") or [])
+    sources = {row.get("id"): primary for row in models}
+    # The NX matrix includes both the NX-specific ID and the shared GGUF batch.
+    shared = default_manifest(None, None)
+    if not args.manifest and primary != shared and not args.first_only:
+        for row in load_yaml(shared).get("models", []):
+            if row.get("id") not in sources:
+                models.append(row)
+                sources[row.get("id")] = shared
     first_id = manifest.get("first_model_id") or "llama-3.1-8b-q4"
     models = sort_models(models, first_id)
 
     if args.first_only:
         models = [m for m in models if m.get("id") == first_id]
     elif args.only:
-        wanted = {part.strip() for part in args.only.split(",") if part.strip()}
         models = [m for m in models if m.get("id") in wanted]
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -120,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
 
         try:
             scorecard_path = run_one(
-                manifest_path=args.manifest,
+                manifest_path=sources[model_id],
                 class_id=class_id,
                 backend=backend,
                 loader=args.loader,
