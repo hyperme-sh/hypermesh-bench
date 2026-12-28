@@ -184,6 +184,14 @@ class RuntimeCommandTest(unittest.TestCase):
                 self.assertEqual(args[args.index("-dev") + 1], device)
                 self.assertEqual(args[args.index("-ngl") + 1], "0" if device == "none" else "99")
 
+    def test_image_inspection_ignores_options(self):
+        from unittest.mock import patch
+        from run_llama_bench import inspect_image_digest
+
+        with patch("run_llama_bench.subprocess.run") as run:
+            self.assertIsNone(inspect_image_digest("--help"))
+            run.assert_not_called()
+
     def test_oci_uses_inspected_digest_and_retains_channel(self):
         from unittest.mock import patch
         from run_llama_bench import run_llama_bench

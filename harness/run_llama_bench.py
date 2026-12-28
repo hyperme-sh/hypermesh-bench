@@ -269,7 +269,9 @@ def run_oci(
 
 def inspect_image_digest(image: str) -> str | None:
     """Select a digest from the requested repository before docker run."""
-    if not image or not shutil.which("docker"):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*(?:@sha256:[a-f0-9]{64})?", image):
+        return None
+    if not shutil.which("docker"):
         return None
     ref, _, pin = image.partition("@")
     repo = ref.rsplit(":", 1)[0] if ":" in ref.split("/")[-1] else ref
