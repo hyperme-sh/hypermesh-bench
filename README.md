@@ -176,3 +176,14 @@ Null-allowed metrics include `usable_ram_gib`, `ttft_ms_p50_after_throttle`, `de
 `sonar-project.properties` excludes `results/`, which holds frozen records of measured runs (the driver scripts exactly as they ran), and ignores the path, argument and URL taint rules for `harness/*.py`, whose inputs come from the operator's own command line. The schema lint installs its dependencies wheels-only.
 
 Use the PyYAML 6.0.5 wheels for the Python 3.12 Linux schema checks.
+
+### Native decode scorecards
+
+`python3 -m harness.native_decode < report.json` reads the JSON report from
+Host `measure-certification --sustained` (Host #400). It writes a partial
+`native-decode-scorecard-v1` to stdout. The p50 and p95 use only measured
+decode repetitions after 600 seconds of warmup. Each Host sample includes
+the same raw batch, so counting every raw row would repeat measurements and
+include priming. The card preserves model and executable hashes and context
+size. TTFT stays null. This summary neither verifies signatures nor assigns
+a hardware class, a pass decision or a catalog entry.

@@ -1,0 +1,36 @@
+import unittest
+
+from harness.native_decode import decode_scorecard
+
+
+class NativeDecode(unittest.TestCase):
+    def setUp(self):
+        raw = [dict(n_gen=32, n_depth=16352, samples_ns=[1, 800000000, 400000000])]
+        self.report = dict(
+            schema="hypermesh-certification-measurements-v1", measurement_state="passed",
+            run_id="fixture", hardware_fingerprint="hw", environment_hash="env",
+            collector_commit="commit", backend="metal", device="MTL0",
+            model_sha256="a" * 64, runtime_sha256="b" * 64, context_tokens=16384,
+            generated_tokens=32, warmup_decode_ms=600000,
+            batches=[dict(phase="warmup", repetitions=750), dict(phase="measured", repetitions=3)],
+            samples=[dict(raw=raw, elapsed_ms=800, tokens_per_second=40),
+                     dict(raw=raw, elapsed_ms=400, tokens_per_second=80)])
+
+    def test_counts_only_final_samples_once(self):
+        card = decode_scorecard(self.report)
+        self.assertEqual(card["samples"], 2)
+        self.assertEqual(card["runtime_sha256"], "b" * 64)
+        metrics = card["inference_sustained"]
+        self.assertEqual(metrics["decode_tok_s_p50_after_throttle"], 60)
+        self.assertEqual(metrics["decode_tok_s_p95_after_throttle"], 78)
+        self.assertIsNone(metrics["ttft_ms_p50_after_throttle"])
+        self.assertNotIn("passed", card)
+
+    def test_incomplete_or_different_run(self):
+        for change in (dict(measurement_state="failed"), dict(warmup_decode_ms=599999),
+                       dict(context_tokens=4096), dict(samples=[]), dict(runtime_image="oci")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                decode_scorecard(dict(self.report, **change))
+        self.report["samples"][1]["tokens_per_second"] = 40
+        with self.assertRaises(ValueError):
+            decode_scorecard(self.report)

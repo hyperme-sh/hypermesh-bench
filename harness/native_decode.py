@@ -1,0 +1,61 @@
+"""Summarize a Host sustained native decode report without qualifying a device."""
+import json
+import math
+import sys
+
+from harness.ttft_client import percentile
+
+
+def measured_rates(report):
+    samples = report["samples"]
+    batches = report["batches"]
+    if (not samples or len(batches) < 2 or batches[-1]["phase"] != "measured"
+            or any(b["phase"] != "warmup" for b in batches[:-1])):
+        raise ValueError("missing sustained batch sequence")
+
+    # Host repeats the same final process output per sample. Its prefix
+    # primes the reloaded model and is not part of the measured window.
+    raw = samples[0]["raw"]
+    row, = raw
+    times = row["samples_ns"]
+    tokens = report["generated_tokens"]
+    if (len(times) != batches[-1]["repetitions"] or len(times) <= len(samples)
+            or row["n_gen"] != tokens or row["n_depth"] + tokens != report["context_tokens"]):
+        raise ValueError("inconsistent final batch")
+    rates = []
+    for sample, ns in zip(samples, times[-len(samples):]):
+        if sample["raw"] != raw or type(ns) not in (int, float) or ns <= 0 or not math.isfinite(ns):
+            raise ValueError("inconsistent decode timing")
+        rate = tokens * 1e9 / ns
+        if (rate <= 0 or not math.isfinite(rate) or sample["elapsed_ms"] != ns // 1_000_000
+                or not math.isclose(rate, sample["tokens_per_second"])):
+            raise ValueError("decode sample differs from final batch")
+        rates.append(rate)
+    return rates
+
+
+def decode_scorecard(report):
+    if (report["schema"] != "hypermesh-certification-measurements-v1"
+            or report["measurement_state"] != "passed" or report.get("runtime_image")
+            or report.get("warmup_decode_ms", 0) < 600_000):
+        raise ValueError("expected successful sustained native measurement")
+    rates = measured_rates(report)
+    identity = ("run_id", "hardware_fingerprint", "collector_commit", "environment_hash",
+                "backend", "model_sha256", "runtime_sha256", "context_tokens",
+                "generated_tokens", "warmup_decode_ms")
+    return {
+        "schema": "native-decode-scorecard-v1",
+        **{key: report[key] for key in identity},
+        "device": report.get("device"),
+        "samples": len(rates),
+        "inference_sustained": {
+            "decode_tok_s_p50_after_throttle": percentile(rates, 50),
+            "decode_tok_s_p95_after_throttle": percentile(rates, 95),
+            "ttft_ms_p50_after_throttle": None,
+            "ttft_ms_p95_after_throttle": None,
+        },
+    }
+
+
+if __name__ == "__main__":
+    json.dump(decode_scorecard(json.load(sys.stdin)), sys.stdout, allow_nan=False)
