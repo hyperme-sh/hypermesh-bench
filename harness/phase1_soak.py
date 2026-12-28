@@ -38,7 +38,7 @@ from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
 from run_llama_bench import DEVICES, accelerator_failure, sha256_file  # noqa: E402
 from linux_telemetry import record  # noqa: E402
-from run_one import assemble_scorecard, find_model, load_pack, load_yaml, run_one  # noqa: E402
+from run_one import assemble_scorecard, default_manifest, find_model, load_pack, load_yaml, run_one  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
 
 EXIT_OK = 0
@@ -299,7 +299,9 @@ def run_soak(args: argparse.Namespace) -> int:
     )
     out_root = Path(args.out or _env("HM_OUT_DIR") or _default_out())
     pack_dir = Path(args.pack)
-    manifest_path = Path(args.manifest)
+    requested_model = args.model_id or _env("HM_CATALOG_ID")
+    requested_class = args.class_id or _env("HM_CLASS_ID")
+    manifest_path = args.manifest or default_manifest(requested_model, requested_class)
     image = args.image or _env("HM_IMAGE_DIGEST") or None
     require_path_b = args.require_path_b or (_env("HM_REQUIRE_PATH_B") or "").lower() in TRUTHY
     stub = args.stub
@@ -314,12 +316,12 @@ def run_soak(args: argparse.Namespace) -> int:
         return EXIT_SETUP
 
     manifest = load_yaml(manifest_path)
-    model_id = args.model_id or _env("HM_CATALOG_ID") or manifest.get("first_model_id") or DEFAULT_MODEL_ID
+    model_id = requested_model or manifest.get("first_model_id") or DEFAULT_MODEL_ID
     if not isinstance(model_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id):
         print("error: invalid model ID", file=sys.stderr)
         return EXIT_SETUP
     pack = load_pack(pack_dir)
-    class_id = args.class_id or _env("HM_CLASS_ID") or manifest.get("class_id") or pack.get("class_id") or DEFAULT_CLASS_ID
+    class_id = requested_class or manifest.get("class_id") or pack.get("class_id") or DEFAULT_CLASS_ID
     if manifest.get("class_id") and class_id != manifest["class_id"]:
         manifest.pop("power_profile", None)
         manifest.pop("nvpmodel_id", None)
@@ -566,7 +568,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model-id", default=None, help="Default: manifest first_model_id")
     parser.add_argument("--pack", type=Path, default=ROOT / "packs" / "thin-v1")
     parser.add_argument(
-        "--manifest", type=Path, default=ROOT / "models" / "agx64-batch12.yaml"
+        "--manifest", type=Path, default=None
     )
     parser.add_argument("--device-id", default=None)
     parser.add_argument("--class-id", default=None)

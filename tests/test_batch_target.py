@@ -59,3 +59,26 @@ class TargetTest(unittest.TestCase):
                 self.assertIsNone(card["host"]["power_mode"])
                 self.assertIsNone(card["host"]["nvpmodel_id"])
                 self.assertTrue(card["harness"]["stub"])
+
+    def test_nx_job_selects_manifest_before_model_defaults(self):
+        from phase1_soak import main as soak
+        from unittest.mock import patch
+
+        nx = "llama-3.1-8b-q4-nx"
+        for model, target in [(nx, ""), ("", "nx-volume"), (nx, "seeed-j4012")]:
+            with tempfile.TemporaryDirectory() as tmp, patch.dict(
+                "os.environ", {"HM_CATALOG_ID": model, "HM_CLASS_ID": target}
+            ):
+                self.assertEqual(soak(["--stub", "--out", tmp]), 0)
+                card = json.loads((Path(tmp) / nx / "scorecard.json").read_text())
+                self.assertEqual(card["run"]["catalog_id"], nx)
+                self.assertEqual(card["host"]["class_id"], target or "nx-volume")
+                self.assertIsNone(card["host"]["nvpmodel_id"])
+
+    def test_explicit_agx_manifest_is_not_replaced(self):
+        from phase1_soak import main as soak, EXIT_SETUP
+
+        with tempfile.TemporaryDirectory() as tmp:
+            code = soak(["--stub", "--out", tmp, "--model-id", "llama-3.1-8b-q4-nx",
+                         "--manifest", str(ROOT / "models" / "agx64-batch12.yaml")])
+            self.assertEqual(code, EXIT_SETUP)

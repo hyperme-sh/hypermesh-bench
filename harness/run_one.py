@@ -56,6 +56,14 @@ def load_pack(pack_dir: Path) -> dict[str, Any]:
     return load_yaml(pack_yaml)
 
 
+def default_manifest(model_id: str | None, class_id: str | None) -> Path:
+    """Resolve the assignment before applying a manifest's model defaults."""
+    nx = class_id in ("nx-volume", "seeed-j4012")
+    if (nx and not model_id) or (model_id == "llama-3.1-8b-q4-nx" and (nx or not class_id)):
+        return ROOT / "models" / "j4012.yaml"
+    return ROOT / "models" / "agx64-batch12.yaml"
+
+
 def find_model(manifest: dict[str, Any], model_id: str) -> dict[str, Any]:
     for row in manifest.get("models") or []:
         if row.get("id") == model_id:
@@ -358,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=ROOT / "models" / "agx64-batch12.yaml",
+        default=None,
     )
     parser.add_argument("--pack", type=Path, default=ROOT / "packs" / "thin-v1")
     parser.add_argument(
@@ -407,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         path = run_one(
-            manifest_path=args.manifest,
+            manifest_path=args.manifest or default_manifest(args.model_id, args.class_id),
             class_id=args.class_id,
             backend=args.backend,
             pack_dir=args.pack,
