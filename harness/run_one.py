@@ -156,7 +156,7 @@ def assemble_scorecard(
         loader=resolved_loader,
         precision=model.get("quant") or manifest.get("default_quant"),
         power_mode=manifest.get("power_profile") or pack.get("power_mode") or "30W",
-        nvpmodel_id=manifest.get("nvpmodel_id") or pack.get("nvpmodel_id") or 2,
+        nvpmodel_id=manifest.get("nvpmodel_id", pack.get("nvpmodel_id", 2)),
         pack_id=pack.get("pack_id") or "thin-v1",
         hot_window_s=int(pack.get("hot_window_s") or 600),
         context_fit_no_swap=int(
@@ -265,7 +265,7 @@ def run_one(
 ) -> Path:
     manifest = load_yaml(manifest_path)
     if class_id:
-        if manifest.get("class_id") and class_id != manifest["class_id"]:
+        if class_id != manifest.get("class_id"):
             manifest.pop("power_profile", None)
             manifest.pop("nvpmodel_id", None)
         manifest["class_id"] = class_id
@@ -365,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Default: manifest first_model_id (llama-3.1-8b-q4)",
     )
+    parser.add_argument("--class-id")
+    parser.add_argument("--backend")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
         "--skip-reason",
@@ -405,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         path = run_one(
             manifest_path=args.manifest,
+            class_id=args.class_id,
+            backend=args.backend,
             pack_dir=args.pack,
             model_id=args.model_id,
             out_dir=args.out,
