@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Probe JetPack/L4T host facts for a certification scorecard.
+"""Probe class-specific host facts for a certification scorecard.
 
-The CLI runs AGX preflight and requires the enrolled known host. A failure
+The CLI runs the selected class preflight and requires the enrolled known host. A failure
 exits 3 and does not write a null probe. ``collect`` still returns nulls for
 fields this process cannot measure; stub soaks use that. This CLI does not.
 """
@@ -185,6 +185,25 @@ def probe_serial(*, serial_path: Path = SERIAL_DT) -> str | None:
     return raw.replace("\x00", "").strip() or None
 
 
+JETSON_CLASSES = frozenset({
+    "fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin", "nx-volume", "seeed-j4012", "thor",
+})
+
+
+def platform_power_mode() -> str | None:
+    """Read the active platform setting without changing it."""
+    if sys.platform == "linux":
+        return _read_text(Path("/sys/firmware/acpi/platform_profile"))
+    if sys.platform == "darwin":
+        code, out, _ = _run(["/usr/bin/pmset", "-g", "live"])
+        if code == 0:
+            for key in ("powermode", "lowpowermode"):
+                match = re.search(rf"^\s*{key}\s+(\d+)\s*$", out, re.MULTILINE)
+                if match:
+                    return f"{key}={match[1]}"
+    return None
+
+
 def collect(
     *,
     models_dir: Path | None = None,
@@ -192,13 +211,17 @@ def collect(
     device_id: str | None = None,
     class_id: str = "fyber-agx-orin-64gb",
 ) -> dict[str, Any]:
-    nvp_id, power_mode, nvp_raw = probe_nvpmodel()
+    jetson = class_id in JETSON_CLASSES
+    if jetson:
+        nvp_id, power_mode, nvp_raw = probe_nvpmodel()
+    else:
+        nvp_id, power_mode, nvp_raw = None, platform_power_mode(), None
     models_disk = probe_disk(models_dir) if models_dir is not None else None
     out_disk = probe_disk(out_dir) if out_dir is not None else None
     mem = probe_meminfo()
-    l4t = probe_l4t()
-    cuda = probe_cuda()
-    clocks = probe_jetson_clocks()
+    l4t = probe_l4t() if jetson else None
+    cuda = probe_cuda() if jetson else None
+    clocks = probe_jetson_clocks() if jetson else None
     serial = probe_serial()
     free_bytes = None
     if models_disk and models_disk.get("disk_free_bytes") is not None:
@@ -264,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--class-id", default=os.environ.get("HM_CLASS_ID") or "fyber-agx-orin-64gb")
+    parser.add_argument("--backend", default=os.environ.get("HM_BACKEND") or "cuda-jetson")
     parser.add_argument("--models-dir", type=Path, default=None)
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument(
@@ -279,12 +304,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        ready = assert_ready_for_soak(args.device_id)
+        ready = assert_ready_for_soak(args.device_id, class_id=args.class_id, backend=args.backend)
     except SoakRefused as exc:
         print(str(exc), file=sys.stderr)
         return 3
     device_id = str(ready["device_id"])
     probe = collect(
+        class_id=args.class_id,
         models_dir=args.models_dir,
         out_dir=args.out_dir,
         device_id=device_id,
