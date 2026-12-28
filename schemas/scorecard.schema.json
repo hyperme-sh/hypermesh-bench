@@ -101,6 +101,7 @@
         "catalog_id"
       ],
       "properties": {
+        "executable_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "image_hash": { "$ref": "#/$defs/nullableString" },
         "artifact_hash": { "$ref": "#/$defs/nullableString" },
         "prompt_pack_id": { "type": "string" },

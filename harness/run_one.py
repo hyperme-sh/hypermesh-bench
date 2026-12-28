@@ -290,6 +290,7 @@ def run_one(
 
     dest.mkdir(parents=True, exist_ok=True)
 
+    runner_identity: dict[str, str] = {}
     if stub:
         if not (dest / "llama-bench.json").exists():
             write_placeholders(dest)
@@ -300,6 +301,7 @@ def run_one(
         loader = selected
         pack["backend"] = manifest.get("backend", pack.get("backend", "cuda-jetson"))
         run_llama_bench(
+            runner_identity=runner_identity,
             out_path=dest / "llama-bench.json",
             pack=pack,
             model_path=model_path,
@@ -340,6 +342,7 @@ def run_one(
         host_probe=host_probe,
     )
 
+    scorecard["identity"].update(runner_identity)
     scorecard["harness"]["stub"] = stub
     dest_scorecard = dest / "scorecard.json"
     dest_scorecard.write_text(json.dumps(scorecard, indent=2) + "\n", encoding="utf-8")

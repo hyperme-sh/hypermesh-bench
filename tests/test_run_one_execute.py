@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
@@ -102,6 +103,9 @@ class RunOneExecuteTest(unittest.TestCase):
                 binary=fake,
             )
             card = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                card["identity"]["executable_sha256"], hashlib.sha256(fake.read_bytes()).hexdigest()
+            )
             inf = card["inference_sustained"]
             self.assertEqual(inf["prefill_tok_s_p50"], 210.5)
             self.assertEqual(inf["peak_vs_sustained"]["peak_decode_tok_s"], 42.0)
@@ -143,6 +147,7 @@ class RunOneExecuteTest(unittest.TestCase):
             raw = json.loads((dest / "llama-bench.json").read_text(encoding="utf-8"))
             self.assertEqual(raw["status"], "not_run")
             card = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("executable_sha256", card["identity"])
             self.assertIsNone(card["inference_sustained"]["prefill_tok_s_p50"])
 
 

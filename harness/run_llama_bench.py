@@ -8,6 +8,7 @@ Never invent tok/s. If the binary is missing, write a not_run stub
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -100,6 +101,22 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
     if layers and pack.get("flash_attn", True):
         args.extend(["-fa", "1"])
     return args
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def executable_hash(path: Path) -> str | None:
+    try:
+        return sha256_file(path)
+    except OSError:
+        # Execute-only installations can still run without a readable binary.
+        return None
 
 
 def find_llama_bench(explicit: Path | None = None) -> Path | None:
@@ -281,6 +298,7 @@ def run_llama_bench(
     stub: bool = False,
     require_bench: bool = False,
     extra_args: list[str] | None = None,
+    runner_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if stub:
         payload = not_run_payload("stub; llama-bench not invoked")
@@ -325,10 +343,14 @@ def run_llama_bench(
             raise SystemExit(reason)
         return payload
 
+    bench = bench.resolve()
+    before = executable_hash(bench) if runner_identity is not None else None
     code, parsed, err = run_native(
         bench, model_path=model_path, pack=pack, extra_args=extra_args
     )
     if code == 0 and parsed is not None:
+        if runner_identity is not None and before and before == executable_hash(bench):
+            runner_identity["executable_sha256"] = before
         write_json(out_path, parsed)
         return parsed if isinstance(parsed, dict) else {"results": parsed}
     reason = err or f"llama-bench exited {code} with non-JSON stdout"
