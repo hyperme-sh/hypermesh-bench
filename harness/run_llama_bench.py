@@ -42,6 +42,36 @@ def load_pack(pack_dir: Path) -> dict[str, Any]:
     return load_yaml(pack_yaml)
 
 
+# Use the same llama.cpp selectors as Host internal/certmeasure.
+DEVICES = {
+    "cuda-jetson": "CUDA0",
+    "cuda-sm87": "CUDA0",
+    "hip-rocm": "ROCm0",
+    "llama-cpp-vulkan": "Vulkan0",
+    "metal": "MTL0",
+    "llama-cpp-cpu": "none",
+}
+
+
+def accelerator_failure(backend: str, raw: Any) -> str | None:
+    """Check every reported benchmark cell against the assigned accelerator."""
+    expected = DEVICES.get(backend)
+    if expected == "none":
+        return None
+    if expected is None:
+        return "unsupported_benchmark_runner"
+    rows = raw.get("results", [raw]) if isinstance(raw, dict) else raw
+    if not isinstance(rows, list) or not rows:
+        return "accelerator_measurement_missing"
+    for row in rows:
+        if not isinstance(row, dict) or row.get("devices") != expected:
+            return "accelerator_device_mismatch"
+        layers = row.get("n_gpu_layers")
+        if type(layers) is not int or layers <= 0:
+            return "accelerator_offload_missing"
+    return None
+
+
 def pack_bench_args(pack: dict[str, Any]) -> list[str]:
     prefill = pack.get("prefill_tokens") or [512, 2048]
     if isinstance(prefill, list):
@@ -64,15 +94,7 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
         "--output-format",
         "json",
     ]
-    # Use the same llama.cpp selectors as Host internal/certmeasure.
-    device = {
-        "cuda-jetson": "CUDA0",
-        "cuda-sm87": "CUDA0",
-        "hip-rocm": "ROCm0",
-        "llama-cpp-vulkan": "Vulkan0",
-        "metal": "MTL0",
-        "llama-cpp-cpu": "none",
-    }.get(pack.get("backend"))
+    device = DEVICES.get(pack.get("backend"))
     if device:
         args.extend(["-dev", device])
     if layers and pack.get("flash_attn", True):

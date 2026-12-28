@@ -34,10 +34,10 @@ HARNESS = Path(__file__).resolve().parent
 sys.path.insert(0, str(HARNESS))
 
 from check_scorecard import check_file, load_json as load_schema_json  # noqa: E402
-from emit_job_result import emit as emit_job_result  # noqa: E402
+from emit_job_result import emit as emit_job_result, write_job_result  # noqa: E402
 from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
-from run_llama_bench import inspect_image_digest  # noqa: E402
+from run_llama_bench import DEVICES, accelerator_failure, inspect_image_digest  # noqa: E402
 from linux_telemetry import record  # noqa: E402
 from run_one import assemble_scorecard, find_model, load_pack, load_yaml, run_one  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
@@ -369,6 +369,19 @@ def run_soak(args: argparse.Namespace) -> int:
     dest = out_root / model_id
     dest.mkdir(parents=True, exist_ok=True)
 
+    backend = manifest["backend"]
+
+    def unbenchable(reason: str) -> int:
+        result = {"passed": False, "unbenchable_reason": reason, "kind": kind,
+                  "device_id": device_id, "catalog_id": model.get("catalog_id"),
+                  "suite_id": suite, "backend": backend}
+        write_job_result(dest / "job_result.json", result)
+        print(json.dumps({"passed": False, "unbenchable_reason": reason}))
+        return EXIT_PATH_B_FAIL
+
+    if not stub and (backend not in DEVICES or (backend == "metal" and loader == "oci")):
+        return unbenchable("unsupported_benchmark_runner")
+
     probe = collect_host(
         models_dir=models_dir,
         out_dir=dest,
@@ -449,6 +462,8 @@ def run_soak(args: argparse.Namespace) -> int:
         )
     except SystemExit as exc:
         print(exc, file=sys.stderr)
+        if not stub and backend != "llama-cpp-cpu":
+            return unbenchable("accelerator_measurement_failed")
         return EXIT_SETUP
 
     bench_raw = {}
@@ -456,6 +471,10 @@ def run_soak(args: argparse.Namespace) -> int:
         bench_raw = json.loads((dest / "llama-bench.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         bench_raw = {}
+    if not stub:
+        failure = accelerator_failure(backend, bench_raw)
+        if failure:
+            return unbenchable(failure)
     bench_ran = isinstance(bench_raw, (dict, list)) and (
         (isinstance(bench_raw, dict) and bench_raw.get("status") not in ("not_run", "unavailable"))
         or isinstance(bench_raw, list)
