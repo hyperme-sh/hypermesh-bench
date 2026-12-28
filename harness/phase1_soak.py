@@ -39,6 +39,7 @@ from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
 from run_llama_bench import inspect_image_digest  # noqa: E402
 from run_one import find_model, load_pack, load_yaml, run_one  # noqa: E402
+from linux_telemetry import record  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
 
 EXIT_OK = 0
@@ -448,15 +449,18 @@ def run_soak(args: argparse.Namespace) -> int:
 
     hot_s = 0 if skip_hot else int(args.hot_window_s if args.hot_window_s is not None else pack.get("hot_window_s") or 0)
     endpoint = args.completions_url or _env("HM_COMPLETIONS_URL") or "http://127.0.0.1:8080/v1/chat/completions"
-    run_ttft(
-        out_path=dest / "ttft_hot.json",
-        endpoint=endpoint,
-        hot_window_s=hot_s,
-        reps=int(pack.get("reps") or 5),
-        max_tokens=int(pack.get("gen_tokens") or 128),
-        stub=stub,
-        skip=skip_hot and not stub,
-    )
+    jetson = class_id in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin",
+                          "nx-volume", "seeed-j4012", "thor")
+    with record(dest, not (stub or skip_hot or jetson), os.getenv("HM_SERVER_PID", "")):
+        run_ttft(
+            out_path=dest / "ttft_hot.json",
+            endpoint=endpoint,
+            hot_window_s=hot_s,
+            reps=int(pack.get("reps") or 5),
+            max_tokens=int(pack.get("gen_tokens") or 128),
+            stub=stub,
+            skip=skip_hot and not stub,
+        )
 
     # Re-assemble so ttft / mem / identity land on the scorecard.
     scorecard_path = run_one(
