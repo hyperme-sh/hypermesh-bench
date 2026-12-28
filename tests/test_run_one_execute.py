@@ -184,6 +184,36 @@ class RuntimeCommandTest(unittest.TestCase):
                 self.assertEqual(args[args.index("-dev") + 1], device)
                 self.assertEqual(args[args.index("-ngl") + 1], "0" if device == "none" else "99")
 
+    def test_oci_uses_inspected_digest_and_retains_channel(self):
+        from unittest.mock import patch
+        from run_llama_bench import run_llama_bench
+
+        repo = "registry:5000/team/llama-runtime"
+        channel = repo + ":latest"
+        digest = repo + "@sha256:" + "a" * 64
+        other = "other/runtime@sha256:" + "b" * 64
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "run_llama_bench.shutil.which", return_value="docker"
+        ), patch("run_llama_bench.subprocess.run") as inspect, patch(
+            "run_llama_bench.run_oci", return_value=(0, [], "")
+        ) as execute:
+            inspect.return_value.returncode = 0
+            for requested, refs, expected in (
+                (channel, [other, digest], digest),
+                (digest, [other], None),
+                (channel, [digest, repo + "@sha256:" + "c" * 64], None),
+            ):
+                with self.subTest(requested=requested, refs=refs):
+                    inspect.return_value.stdout = json.dumps(refs)
+                    identity = {}
+                    run_llama_bench(
+                        out_path=Path(tmp) / "bench.json", pack={}, image=requested,
+                        model_path=ROOT / "m", models_dir=ROOT, runner_identity=identity,
+                    )
+                    self.assertEqual(execute.call_args.args[0], expected or requested)
+                    self.assertEqual(identity["image_ref"], requested)
+                    self.assertEqual(identity.get("image_hash"), expected)
+
     def test_devices_and_entrypoint(self):
         from unittest.mock import patch
         from run_llama_bench import run_oci

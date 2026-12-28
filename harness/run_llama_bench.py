@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -267,24 +268,33 @@ def run_oci(
 
 
 def inspect_image_digest(image: str) -> str | None:
-    """Return repo@digest from docker inspect, or None. Never invent."""
+    """Select a digest from the requested repository before docker run."""
     if not image or not shutil.which("docker"):
         return None
+    ref, _, pin = image.partition("@")
+    repo = ref.rsplit(":", 1)[0] if ":" in ref.split("/")[-1] else ref
+    inspect = ["docker", "image", "inspect", "--format", "{{json .RepoDigests}}", "--", image]
     try:
-        proc = subprocess.run(
-            ["docker", "inspect", "--format", "{{index .RepoDigests 0}}", image],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
+        proc = subprocess.run(inspect, capture_output=True, text=True, check=False)
+        if proc.returncode:
+            # Preserve docker run's pull-if-missing behavior on a cold host.
+            pull = subprocess.run(["docker", "pull", "--", image], capture_output=True, check=False)
+            if pull.returncode:
+                return None
+            proc = subprocess.run(inspect, capture_output=True, text=True, check=False)
+        refs = json.loads(proc.stdout) if not proc.returncode else None
+    except (OSError, ValueError):
         return None
-    out = (proc.stdout or "").strip()
-    if proc.returncode != 0 or not out or out in ("<no value>", "<nil>"):
+    if not isinstance(refs, list):
         return None
-    if "@" not in out:
-        return None
-    return out
+    matches = set()
+    for candidate in refs:
+        if not isinstance(candidate, str):
+            continue
+        name, _, digest = candidate.partition("@")
+        if name == repo and (not pin or pin == digest) and re.fullmatch("sha256:[0-9a-f]{64}", digest):
+            matches.add(candidate)
+    return matches.pop() if len(matches) == 1 else None
 
 
 def run_llama_bench(
@@ -312,8 +322,9 @@ def run_llama_bench(
             if require_bench:
                 raise SystemExit("llama-bench oci run missing model/models-dir")
             return payload
+        resolved = inspect_image_digest(image)
         code, parsed, err = run_oci(
-            image,
+            resolved or image,
             model_path=model_path,
             pack=pack,
             models_dir=models_dir,
@@ -321,6 +332,10 @@ def run_llama_bench(
             require_bench=require_bench,
         )
         if code == 0 and parsed is not None:
+            if runner_identity is not None:
+                runner_identity["image_ref"] = image
+                if resolved:
+                    runner_identity["image_hash"] = resolved
             write_json(out_path, parsed)
             return parsed if isinstance(parsed, dict) else {"results": parsed}
         reason = err or f"oci llama-bench exited {code} with non-JSON stdout"

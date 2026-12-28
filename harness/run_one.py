@@ -342,6 +342,9 @@ def run_one(
         host_probe=host_probe,
     )
 
+    if not stub:
+        # A previous run or an input flag cannot identify the current invocation.
+        scorecard["identity"]["image_hash"] = None
     scorecard["identity"].update(runner_identity)
     scorecard["harness"]["stub"] = stub
     dest_scorecard = dest / "scorecard.json"
