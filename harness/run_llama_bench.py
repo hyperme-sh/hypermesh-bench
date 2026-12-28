@@ -8,8 +8,10 @@ Never invent tok/s. If the binary is missing, write a not_run stub
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -100,6 +102,22 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
     if layers and pack.get("flash_attn", True):
         args.extend(["-fa", "1"])
     return args
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def executable_hash(path: Path) -> str | None:
+    try:
+        return sha256_file(path)
+    except OSError:
+        # Execute-only installations can still run without a readable binary.
+        return None
 
 
 def find_llama_bench(explicit: Path | None = None) -> Path | None:
@@ -250,24 +268,35 @@ def run_oci(
 
 
 def inspect_image_digest(image: str) -> str | None:
-    """Return repo@digest from docker inspect, or None. Never invent."""
-    if not image or not shutil.which("docker"):
+    """Select a digest from the requested repository before docker run."""
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*(?:@sha256:[a-f0-9]{64})?", image):
         return None
+    if not shutil.which("docker"):
+        return None
+    ref, _, pin = image.partition("@")
+    repo = ref.rsplit(":", 1)[0] if ":" in ref.split("/")[-1] else ref
+    inspect = ["docker", "image", "inspect", "--format", "{{json .RepoDigests}}", "--", image]
     try:
-        proc = subprocess.run(
-            ["docker", "inspect", "--format", "{{index .RepoDigests 0}}", image],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
+        proc = subprocess.run(inspect, capture_output=True, text=True, check=False)
+        if proc.returncode:
+            # Preserve docker run's pull-if-missing behavior on a cold host.
+            pull = subprocess.run(["docker", "pull", "--", image], capture_output=True, check=False)
+            if pull.returncode:
+                return None
+            proc = subprocess.run(inspect, capture_output=True, text=True, check=False)
+        refs = json.loads(proc.stdout) if not proc.returncode else None
+    except (OSError, ValueError):
         return None
-    out = (proc.stdout or "").strip()
-    if proc.returncode != 0 or not out or out in ("<no value>", "<nil>"):
+    if not isinstance(refs, list):
         return None
-    if "@" not in out:
-        return None
-    return out
+    matches = set()
+    for candidate in refs:
+        if not isinstance(candidate, str):
+            continue
+        name, _, digest = candidate.partition("@")
+        if name == repo and (not pin or pin == digest) and re.fullmatch("sha256:[0-9a-f]{64}", digest):
+            matches.add(candidate)
+    return matches.pop() if len(matches) == 1 else None
 
 
 def run_llama_bench(
@@ -281,6 +310,7 @@ def run_llama_bench(
     stub: bool = False,
     require_bench: bool = False,
     extra_args: list[str] | None = None,
+    runner_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if stub:
         payload = not_run_payload("stub; llama-bench not invoked")
@@ -294,8 +324,9 @@ def run_llama_bench(
             if require_bench:
                 raise SystemExit("llama-bench oci run missing model/models-dir")
             return payload
+        resolved = inspect_image_digest(image)
         code, parsed, err = run_oci(
-            image,
+            resolved or image,
             model_path=model_path,
             pack=pack,
             models_dir=models_dir,
@@ -303,6 +334,10 @@ def run_llama_bench(
             require_bench=require_bench,
         )
         if code == 0 and parsed is not None:
+            if runner_identity is not None:
+                runner_identity["image_ref"] = image
+                if resolved:
+                    runner_identity["image_hash"] = resolved
             write_json(out_path, parsed)
             return parsed if isinstance(parsed, dict) else {"results": parsed}
         reason = err or f"oci llama-bench exited {code} with non-JSON stdout"
@@ -325,10 +360,14 @@ def run_llama_bench(
             raise SystemExit(reason)
         return payload
 
+    bench = bench.resolve()
+    before = executable_hash(bench) if runner_identity is not None else None
     code, parsed, err = run_native(
         bench, model_path=model_path, pack=pack, extra_args=extra_args
     )
     if code == 0 and parsed is not None:
+        if runner_identity is not None and before and before == executable_hash(bench):
+            runner_identity["executable_sha256"] = before
         write_json(out_path, parsed)
         return parsed if isinstance(parsed, dict) else {"results": parsed}
     reason = err or f"llama-bench exited {code} with non-JSON stdout"

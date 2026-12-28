@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
@@ -102,6 +103,9 @@ class RunOneExecuteTest(unittest.TestCase):
                 binary=fake,
             )
             card = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                card["identity"]["executable_sha256"], hashlib.sha256(fake.read_bytes()).hexdigest()
+            )
             inf = card["inference_sustained"]
             self.assertEqual(inf["prefill_tok_s_p50"], 210.5)
             self.assertEqual(inf["peak_vs_sustained"]["peak_decode_tok_s"], 42.0)
@@ -143,6 +147,7 @@ class RunOneExecuteTest(unittest.TestCase):
             raw = json.loads((dest / "llama-bench.json").read_text(encoding="utf-8"))
             self.assertEqual(raw["status"], "not_run")
             card = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("executable_sha256", card["identity"])
             self.assertIsNone(card["inference_sustained"]["prefill_tok_s_p50"])
 
 
@@ -178,6 +183,44 @@ class RuntimeCommandTest(unittest.TestCase):
                 args = pack_bench_args({"backend": backend})
                 self.assertEqual(args[args.index("-dev") + 1], device)
                 self.assertEqual(args[args.index("-ngl") + 1], "0" if device == "none" else "99")
+
+    def test_image_inspection_ignores_options(self):
+        from unittest.mock import patch
+        from run_llama_bench import inspect_image_digest
+
+        with patch("run_llama_bench.subprocess.run") as run:
+            self.assertIsNone(inspect_image_digest("--help"))
+            run.assert_not_called()
+
+    def test_oci_uses_inspected_digest_and_retains_channel(self):
+        from unittest.mock import patch
+        from run_llama_bench import run_llama_bench
+
+        repo = "registry:5000/team/llama-runtime"
+        channel = repo + ":latest"
+        digest = repo + "@sha256:" + "a" * 64
+        other = "other/runtime@sha256:" + "b" * 64
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "run_llama_bench.shutil.which", return_value="docker"
+        ), patch("run_llama_bench.subprocess.run") as inspect, patch(
+            "run_llama_bench.run_oci", return_value=(0, [], "")
+        ) as execute:
+            inspect.return_value.returncode = 0
+            for requested, refs, expected in (
+                (channel, [other, digest], digest),
+                (digest, [other], None),
+                (channel, [digest, repo + "@sha256:" + "c" * 64], None),
+            ):
+                with self.subTest(requested=requested, refs=refs):
+                    inspect.return_value.stdout = json.dumps(refs)
+                    identity = {}
+                    run_llama_bench(
+                        out_path=Path(tmp) / "bench.json", pack={}, image=requested,
+                        model_path=ROOT / "m", models_dir=ROOT, runner_identity=identity,
+                    )
+                    self.assertEqual(execute.call_args.args[0], expected or requested)
+                    self.assertEqual(identity["image_ref"], requested)
+                    self.assertEqual(identity.get("image_hash"), expected)
 
     def test_devices_and_entrypoint(self):
         from unittest.mock import patch

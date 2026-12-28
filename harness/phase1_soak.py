@@ -17,7 +17,6 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -37,7 +36,7 @@ from check_scorecard import check_file, load_json as load_schema_json  # noqa: E
 from emit_job_result import emit as emit_job_result, write_job_result  # noqa: E402
 from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
-from run_llama_bench import DEVICES, accelerator_failure, inspect_image_digest  # noqa: E402
+from run_llama_bench import DEVICES, accelerator_failure, sha256_file  # noqa: E402
 from linux_telemetry import record  # noqa: E402
 from run_one import assemble_scorecard, find_model, load_pack, load_yaml, run_one  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
@@ -76,14 +75,6 @@ def validation_denied() -> tuple[bool, str]:
     if window in DENIED_WINDOW:
         return True, f"HM_VALIDATION_WINDOW={window}"
     return False, ""
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def resolve_model_file(model: dict[str, Any], models_dir: Path) -> Path:
@@ -431,14 +422,6 @@ def run_soak(args: argparse.Namespace) -> int:
         print("stub: skip pull, nvpmodel set, and disk fail")
 
     image_hash = None
-    if loader == "oci" and image:
-        image_hash = inspect_image_digest(image)
-        if image_hash is None and "@" in image:
-            # Caller already passed repo@digest; record only that measured pin.
-            image_hash = image if image.startswith("sha256:") is False else None
-            if image.count("@") == 1 and not image.split("@", 1)[1].startswith("TBD"):
-                image_hash = image
-
     write_identity(dest, artifact_hash=artifact_hash, image_hash=image_hash, loader=loader)
 
     try:
@@ -465,6 +448,10 @@ def run_soak(args: argparse.Namespace) -> int:
         if not stub and backend != "llama-cpp-cpu":
             return unbenchable("accelerator_measurement_failed")
         return EXIT_SETUP
+
+    initial = json.loads(scorecard_path.read_text(encoding="utf-8"))
+    image_hash = initial["identity"]["image_hash"]
+    write_identity(dest, artifact_hash=artifact_hash, image_hash=image_hash, loader=loader)
 
     bench_raw = {}
     try:
@@ -504,6 +491,7 @@ def run_soak(args: argparse.Namespace) -> int:
         skip_reason=args.skip_reason, device_id=device_id, loader=loader,
         artifact_hash=artifact_hash, image_hash=image_hash, host_probe=probe,
     )
+    card["identity"].update(initial["identity"])
     card["harness"]["stub"] = stub
     card["inference_sustained"]["hot_window_s"] = hot_s
     scorecard_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
