@@ -147,6 +147,37 @@ class Phase1SoakTest(unittest.TestCase):
             ttft = json.loads((dest / "ttft_hot.json").read_text(encoding="utf-8"))
             self.assertIsNone(ttft["ttft_ms_p50"])
 
+    def test_failed_native_measurement_keeps_only_current_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "phase1_soak.assert_ready_for_soak",
+            return_value={"device_id": "fixture", "facts": {"system": "apple-silicon"}, "preflight": {}},
+        ), patch("phase1_soak.collect_host", return_value={}), patch(
+            "phase1_soak.disk_gate", return_value=(True, "fixture")
+        ), patch("phase1_soak.run_one") as run:
+            dest = Path(tmp) / "llama-3.1-8b-q4"
+            dest.mkdir()
+            card = dest / "scorecard.json"
+            identity = {"image_hash": None, "artifact_hash": "a" * 64, "executable_sha256": "b" * 64}
+            card.write_text(json.dumps({"identity": identity}))
+            run.return_value = card
+            args = ["--class-id", "apple-silicon", "--backend", "metal", "--loader", "gguf",
+                    "--skip-pull", "--out", tmp, "--models-dir", tmp]
+            model = Path(tmp) / "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"
+            model.write_bytes(b"fixture")
+            with patch("phase1_soak.find_model", return_value={"file": model.name, "sha256": "a" * 64}):
+                with patch("phase1_soak.sha256_file", return_value="a" * 64):
+                    self.assertEqual(phase1_main(args), 2)
+            job = json.loads((dest / "job_result.json").read_text())
+            self.assertEqual(job["executable_sha256"], "b" * 64)
+            self.assertEqual(job["unbenchable_reason"], "accelerator_device_mismatch")
+            self.assertNotIn("image_hash", job)
+
+            self.assertEqual(phase1_main(args), 2)
+            job = json.loads((dest / "job_result.json").read_text())
+            self.assertEqual(job["unbenchable_reason"], "model_identity_mismatch")
+            self.assertNotIn("executable_sha256", job)
+            run.assert_called_once()
+
     def test_validation_denied_exits_4(self) -> None:
         env = os.environ.copy()
         env["HM_VALIDATION_WINDOW"] = "denied"
