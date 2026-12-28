@@ -7,6 +7,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = yaml.safe_load((ROOT / "models/agx64-batch12.yaml").read_text())["models"]
 DEVKIT = {m["id"]: m for m in yaml.safe_load((ROOT / "models/devkit-gguf.yaml").read_text())["models"]}
+J4012 = yaml.safe_load((ROOT / "models/j4012.yaml").read_text())["models"]
 CPU = "llama-cpp-cpu"
 VK = "llama-cpp-vulkan"
 CUDA = "cuda-jetson"
@@ -42,7 +43,7 @@ def rows():
         for backend in backends:
             models = list(BATCH)
             if system == "seeed-j4012":
-                models.append(dict(BATCH[0], id="llama-3.1-8b-q4-nx"))
+                models.extend(J4012)
             if backend == VK and system.startswith("amd-"):
                 models.append({
                     "id": "qwen3-coder-30b-a3b-halo-q4-k-m",

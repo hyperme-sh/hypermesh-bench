@@ -17,7 +17,8 @@ Host POSTs job_result {passed, image_hash?} on the existing job-result channel.
 This script does not POST and does not invent tok/s, watts, or hashes.
 
 Options:
-  --model-id ID          Default: llama-3.1-8b-q4 (or HM_CATALOG_ID)
+  --manifest FILE        Model manifest (J4012 uses models/j4012.yaml)
+  --model-id ID          Default: HM_CATALOG_ID or manifest first_model_id
   --pack DIR             Default: packs/thin-v1
   --device-id UUID       Must match local Host enrollment.
                          HM_DEVICE_ID alone does not enroll or skip preflight.

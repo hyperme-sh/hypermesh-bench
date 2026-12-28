@@ -288,10 +288,6 @@ def run_soak(args: argparse.Namespace) -> int:
             print(f"error: unknown suite_id {suite!r}; only thin-v1", file=sys.stderr)
             return EXIT_SETUP
 
-    model_id = args.model_id or _env("HM_CATALOG_ID") or DEFAULT_MODEL_ID
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id):
-        print("error: invalid model ID", file=sys.stderr)
-        return EXIT_SETUP
     device_id = args.device_id or _env("HM_DEVICE_ID")
     loader = args.loader or _env("HM_LOADER") or "gguf"
     if loader not in ("gguf", "oci"):
@@ -318,6 +314,10 @@ def run_soak(args: argparse.Namespace) -> int:
         return EXIT_SETUP
 
     manifest = load_yaml(manifest_path)
+    model_id = args.model_id or _env("HM_CATALOG_ID") or manifest.get("first_model_id") or DEFAULT_MODEL_ID
+    if not isinstance(model_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id):
+        print("error: invalid model ID", file=sys.stderr)
+        return EXIT_SETUP
     pack = load_pack(pack_dir)
     class_id = args.class_id or _env("HM_CLASS_ID") or manifest.get("class_id") or pack.get("class_id") or DEFAULT_CLASS_ID
     if manifest.get("class_id") and class_id != manifest["class_id"]:
@@ -563,7 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--model-id", default=None, help=f"Default: {DEFAULT_MODEL_ID}")
+    parser.add_argument("--model-id", default=None, help="Default: manifest first_model_id")
     parser.add_argument("--pack", type=Path, default=ROOT / "packs" / "thin-v1")
     parser.add_argument(
         "--manifest", type=Path, default=ROOT / "models" / "agx64-batch12.yaml"
