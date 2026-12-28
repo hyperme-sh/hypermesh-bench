@@ -34,3 +34,30 @@ class NativeDecode(unittest.TestCase):
         self.report["samples"][1]["tokens_per_second"] = 40
         with self.assertRaises(ValueError):
             decode_scorecard(self.report)
+
+    def test_batch_temperatures_are_not_per_sample_or_junction_readings(self):
+        self.report.update(os="linux", backend="vulkan", device="Vulkan0")
+        warm, final = self.report["batches"]
+        warm["thermal_c"] = 79.5
+        summary = decode_scorecard(self.report)["power_thermals"]
+        self.assertEqual(summary["max_observed_c"], 79.5)
+        self.assertIsNone(summary["measured_batch_end_c"])
+        final["thermal_c"] = 72
+        summary = decode_scorecard(self.report)["power_thermals"]
+        self.assertEqual(summary["thermal_samples"], 2)
+        self.assertEqual(summary["measured_batch_end_c"], 72)
+        self.assertEqual(summary["max_observed_c"], 79.5)
+        self.assertIn("sysfs", summary["thermal_method"])
+        self.assertIsNone(summary["wall_watts_load"])
+        self.assertNotIn("junction_c_max", summary)
+        final["thermal_c"] = float("nan")
+        with self.assertRaises(ValueError):
+            decode_scorecard(self.report)
+
+    def test_absent_sensors(self):
+        for system in ("darwin", "linux"):
+            summary = decode_scorecard(dict(self.report, os=system))["power_thermals"]
+            self.assertEqual(summary["thermal_samples"], 0)
+            self.assertIsNone(summary["thermal_method"])
+            self.assertIsNone(summary["max_observed_c"])
+            self.assertIsNone(summary["measured_batch_end_c"])

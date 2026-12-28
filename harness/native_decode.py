@@ -34,6 +34,27 @@ def measured_rates(report):
     return rates
 
 
+def thermal_summary(report):
+    """Host records one Linux thermal-zone maximum at each batch boundary."""
+    readings = []
+    if report.get("os") == "linux":
+        for batch in report["batches"]:
+            value = batch.get("thermal_c")
+            if value is None:
+                continue
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError("invalid thermal reading")
+            readings.append(value)
+    return {
+        "thermal_method": "linux_sysfs_thermal_zone_max_at_batch_end" if readings else None,
+        "thermal_samples": len(readings),
+        "max_observed_c": max(readings, default=None),
+        "measured_batch_end_c": report["batches"][-1].get("thermal_c") if readings else None,
+        "wall_watts_load": None,
+        "power_method": None,
+    }
+
+
 def decode_scorecard(report):
     if (report["schema"] != "hypermesh-certification-measurements-v1"
             or report["measurement_state"] != "passed" or report.get("runtime_image")
@@ -48,6 +69,7 @@ def decode_scorecard(report):
         **{key: report[key] for key in identity},
         "device": report.get("device"),
         "samples": len(rates),
+        "power_thermals": thermal_summary(report),
         "inference_sustained": {
             "decode_tok_s_p50_after_throttle": percentile(rates, 50),
             "decode_tok_s_p95_after_throttle": percentile(rates, 95),
