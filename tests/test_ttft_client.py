@@ -69,7 +69,7 @@ class UsageTest(unittest.TestCase):
 
     def test_hot_window_generates_load_before_sampling(self):
         from unittest.mock import patch
-        with tempfile.TemporaryDirectory() as tmp, patch("ttft_client.probe_endpoint", return_value=True), patch(
+        with tempfile.TemporaryDirectory() as tmp, patch(
             "ttft_client.measure_one", return_value={"ttft_ms": 5, "decode_tok_s": 7}
         ) as measure:
             times = iter([0, 0, 300, 600])
@@ -77,3 +77,30 @@ class UsageTest(unittest.TestCase):
                               clock=lambda: next(times))
             self.assertEqual(measure.call_count, 3)
             self.assertEqual(result["n_samples"], 1)
+
+    def test_incomplete_series_cannot_report_partial_percentiles(self):
+        from unittest.mock import patch
+        good = {"ttft_ms": 5, "decode_tok_s": 7}
+        for failure in (None, dict(good, decode_tok_s=None)):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp, patch(
+                "ttft_client.measure_one", side_effect=[good, failure]
+            ):
+                dest = Path(tmp) / "hot.json"
+                result = run_ttft(out_path=dest, reps=2)
+                self.assertEqual(result["status"], "unavailable")
+                self.assertIsNone(result["ttft_ms_p50"])
+                self.assertIsNone(result["decode_tok_s_p95"])
+                self.assertEqual(result, json.loads(dest.read_text()))
+
+    def test_all_repetitions_use_streaming_requests(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "ttft_client.measure_one", side_effect=[
+                {"ttft_ms": 5, "decode_tok_s": 7},
+                {"ttft_ms": 9, "decode_tok_s": 11},
+            ]
+        ):
+            result = run_ttft(out_path=Path(tmp) / "hot.json", reps=2)
+            self.assertEqual(result["n_samples"], 2)
+            self.assertEqual(result["ttft_ms_p50"], 7)
+            self.assertEqual(result["decode_tok_s_p50"], 9)

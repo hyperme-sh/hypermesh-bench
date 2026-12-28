@@ -478,7 +478,7 @@ def run_soak(args: argparse.Namespace) -> int:
     jetson = class_id in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin",
                           "nx-volume", "seeed-j4012", "thor")
     with record(dest, not (stub or skip_hot or jetson), os.getenv("HM_SERVER_PID", "")):
-        run_ttft(
+        hot_result = run_ttft(
             out_path=dest / "ttft_hot.json",
             endpoint=endpoint,
             hot_window_s=hot_s,
@@ -487,6 +487,9 @@ def run_soak(args: argparse.Namespace) -> int:
             stub=stub,
             skip=skip_hot and not stub,
         )
+
+    if not stub and not skip_hot and hot_result["status"] == "unavailable":
+        return unbenchable("sustained_measurement_incomplete")
 
     # Re-assemble so ttft / mem / identity land on the scorecard.
     card = assemble_scorecard(

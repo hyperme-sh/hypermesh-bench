@@ -151,27 +151,6 @@ def measure_one(
     return {"ttft_ms": ttft_ms, "decode_tok_s": decode, "chunks": chunks, "completion_tokens": tokens}
 
 
-def probe_endpoint(endpoint: str, timeout_s: float = 3.0) -> bool:
-    """True only if the server answers. No invented metrics."""
-    base = endpoint
-    for suffix in ("/health", "/v1/models", ""):
-        url = endpoint
-        if suffix:
-            if endpoint.rstrip("/").endswith("/v1/chat/completions"):
-                url = endpoint[: -len("/v1/chat/completions")] + suffix
-            else:
-                url = endpoint.rstrip("/") + suffix
-        try:
-            req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-                if 200 <= resp.status < 500:
-                    return True
-        except (urllib.error.URLError, TimeoutError, OSError):
-            continue
-        _ = base
-    return False
-
-
 def run_ttft(
     *,
     out_path: Path,
@@ -203,45 +182,18 @@ def run_ttft(
                 _write(out_path, payload)
                 return payload
 
-    if not probe_endpoint(endpoint):
-        # Still try one stream; probe miss is not a number source.
-        sample = measure_one(
-            endpoint, prompt=prompt, max_tokens=max_tokens, timeout_s=timeout_s
-        )
-        if sample is None:
-            payload = _unavailable(
-                "llama-server / completions endpoint unavailable",
-                endpoint,
-                hot_window_s,
-            )
+    # Use the actual streaming endpoint even when the server has no GET routes.
+    samples = []
+    for _ in range(max(1, reps)):
+        sample = measure_one(endpoint, prompt=prompt, max_tokens=max_tokens, timeout_s=timeout_s)
+        if sample is None or sample.get("decode_tok_s") is None or sample.get("ttft_ms") is None:
+            payload = _unavailable("incomplete sustained measurement", endpoint, hot_window_s)
             _write(out_path, payload)
             return payload
-        samples = [sample]
-    else:
-        samples = []
-        for _ in range(max(1, reps)):
-            sample = measure_one(
-                endpoint, prompt=prompt, max_tokens=max_tokens, timeout_s=timeout_s
-            )
-            if sample is None:
-                break
-            samples.append(sample)
+        samples.append(sample)
 
-    if not samples:
-        payload = _unavailable(
-            "completions reachable check failed or returned no tokens",
-            endpoint,
-            hot_window_s,
-        )
-        _write(out_path, payload)
-        return payload
-
-    ttfts = [s["ttft_ms"] for s in samples if isinstance(s.get("ttft_ms"), (int, float))]
-    decodes = [
-        s["decode_tok_s"]
-        for s in samples
-        if isinstance(s.get("decode_tok_s"), (int, float))
-    ]
+    ttfts = [sample["ttft_ms"] for sample in samples]
+    decodes = [sample["decode_tok_s"] for sample in samples]
     payload = {
         "status": "ok",
         "reason": None,
