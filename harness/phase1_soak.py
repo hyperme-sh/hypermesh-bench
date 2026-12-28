@@ -488,9 +488,6 @@ def run_soak(args: argparse.Namespace) -> int:
             skip=skip_hot and not stub,
         )
 
-    if not stub and not skip_hot and hot_result["status"] == "unavailable":
-        return unbenchable("sustained_measurement_incomplete")
-
     # Re-assemble so ttft / mem / identity land on the scorecard.
     card = assemble_scorecard(
         dest=dest, manifest=manifest, pack=pack, model=model, chosen_id=model_id,
@@ -522,6 +519,9 @@ def run_soak(args: argparse.Namespace) -> int:
     if args.skip_reason:
         scorecard["run"]["skip_reason"] = args.skip_reason
     scorecard_path.write_text(json.dumps(scorecard, indent=2) + "\n", encoding="utf-8")
+
+    if not stub and not skip_hot and hot_result["status"] == "unavailable":
+        return unbenchable("sustained_measurement_incomplete")
 
     body = emit_job_result(scorecard, dest / "job_result.json", dest_dir=dest)
     print(scorecard_path)
