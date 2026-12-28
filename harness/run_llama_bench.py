@@ -58,14 +58,18 @@ DEVICES = {
 def accelerator_failure(backend: str, raw: Any) -> str | None:
     """Check every reported benchmark cell against the assigned accelerator."""
     expected = DEVICES.get(backend)
-    if expected == "none":
-        return None
     if expected is None:
         return "unsupported_benchmark_runner"
     rows = raw.get("results", [raw]) if isinstance(raw, dict) else raw
     if not isinstance(rows, list) or not rows:
-        return "accelerator_measurement_missing"
+        return "cpu_measurement_missing" if expected == "none" else "accelerator_measurement_missing"
     for row in rows:
+        if expected == "none":
+            if not isinstance(row, dict) or row.get("devices") != "none":
+                return "cpu_device_mismatch"
+            if type(row.get("n_gpu_layers")) is not int or row["n_gpu_layers"] != 0:
+                return "cpu_offload_mismatch"
+            continue
         if not isinstance(row, dict) or row.get("devices") != expected:
             return "accelerator_device_mismatch"
         layers = row.get("n_gpu_layers")

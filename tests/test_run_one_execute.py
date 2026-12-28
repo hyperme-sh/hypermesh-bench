@@ -118,6 +118,21 @@ class RunOneExecuteTest(unittest.TestCase):
             self.assertIs(card["host"]["jetson_clocks"], False)
             self.assertEqual(card["run"]["device_id"], "a6400000-0640-4000-8000-000000000001")
 
+    def test_oci_without_image_never_uses_native_binary(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "run_one.assert_ready_for_soak", return_value={"device_id": "fixture"}
+        ), patch("run_one.run_llama_bench") as bench:
+            with self.assertRaisesRegex(SystemExit, "requires an image"):
+                run_one(
+                    manifest_path=ROOT / "models" / "agx64-batch12.yaml",
+                    pack_dir=ROOT / "packs" / "thin-v1",
+                    model_id=None, out_dir=Path(tmp), stub=False, loader="oci",
+                    binary=Path(tmp) / "llama-bench",
+                )
+            bench.assert_not_called()
+
     def test_execute_without_binary_writes_not_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             enrolled = EnrolledHost(Path(tmp))
