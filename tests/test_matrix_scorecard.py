@@ -17,6 +17,25 @@ class MatrixScorecardTest(unittest.TestCase):
         self.assertIn("run and host must agree on class_id", errors)
         self.assertIn("skipped or stub run cannot qualify", errors)
 
+    def test_native_and_oci_identities_are_distinct(self):
+        from emit_job_result import from_scorecard
+
+        card = empty_scorecard(loader="gguf")
+        card["identity"].update(artifact_hash="a" * 64, executable_sha256="b" * 64)
+        card["inference_sustained"].update(ttft_ms_p50_after_throttle=32,
+                                             decode_tok_s_p50_after_throttle=12)
+        self.assertEqual(validate_path_b(card), [])
+        result = from_scorecard(card)
+        self.assertEqual(result["executable_sha256"], "b" * 64)
+        self.assertIsNone(result["image_hash"])
+        card["host"]["loader"] = "oci"
+        self.assertTrue(any("image_hash" in e for e in validate_path_b(card)))
+        card["identity"]["image_hash"] = "example.org/runtime@sha256:" + "c" * 64
+        self.assertEqual(validate_path_b(card), [])
+        card["host"]["loader"] = "gguf"
+        card["identity"]["executable_sha256"] = "TBD"
+        self.assertTrue(any("executable_sha256" in e for e in validate_path_b(card)))
+
     def test_jetson_mode_does_not_apply_to_metal(self):
         card = empty_scorecard(nvpmodel_id=None)
         card["host"]["backend"] = "metal"

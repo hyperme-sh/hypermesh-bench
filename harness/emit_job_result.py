@@ -67,6 +67,8 @@ def from_scorecard(
     body["catalog_id"] = run.get("catalog_id") or identity.get("catalog_id")
     body["device_id"] = run.get("device_id")
     body["artifact_hash"] = _nonempty_str(identity.get("artifact_hash"))
+    if (scorecard.get("host") or {}).get("loader") == "gguf":
+        body["executable_sha256"] = _nonempty_str(identity.get("executable_sha256"))
     body["post"] = (
         "Host POSTs passed + image_hash on existing "
         "POST /api/v1/hypermesh/agent/jobs/{job_id}/result. "
