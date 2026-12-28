@@ -168,6 +168,17 @@ class RuntimeCommandTest(unittest.TestCase):
             args = pack_bench_args({"backend": backend, "ngl": 0})
             self.assertEqual(args[args.index("-ngl") + 1], expected)
 
+    def test_llama_device_selection(self):
+        from run_llama_bench import pack_bench_args
+
+        for backend, device in (("cuda-jetson", "CUDA0"), ("cuda-sm87", "CUDA0"),
+                                ("hip-rocm", "ROCm0"), ("llama-cpp-vulkan", "Vulkan0"),
+                                ("metal", "MTL0"), ("llama-cpp-cpu", "none")):
+            with self.subTest(backend=backend):
+                args = pack_bench_args({"backend": backend})
+                self.assertEqual(args[args.index("-dev") + 1], device)
+                self.assertEqual(args[args.index("-ngl") + 1], "0" if device == "none" else "99")
+
     def test_devices_and_entrypoint(self):
         from unittest.mock import patch
         from run_llama_bench import run_oci

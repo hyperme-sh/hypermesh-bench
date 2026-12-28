@@ -64,6 +64,17 @@ def pack_bench_args(pack: dict[str, Any]) -> list[str]:
         "--output-format",
         "json",
     ]
+    # Use the same llama.cpp selectors as Host internal/certmeasure.
+    device = {
+        "cuda-jetson": "CUDA0",
+        "cuda-sm87": "CUDA0",
+        "hip-rocm": "ROCm0",
+        "llama-cpp-vulkan": "Vulkan0",
+        "metal": "MTL0",
+        "llama-cpp-cpu": "none",
+    }.get(pack.get("backend"))
+    if device:
+        args.extend(["-dev", device])
     if layers and pack.get("flash_attn", True):
         args.extend(["-fa", "1"])
     return args

@@ -134,3 +134,8 @@ system ID to distinguish Halo 395 and 495 when they share a Plane class.
 The original AGX profile retains its JetPack and power checks. Other boards
 keep their current power settings. A matching hardware profile identifies a
 candidate only. It does not certify an image, accelerator or catalog row.
+
+Native and OCI llama-bench invocations use the Host device selectors CUDA0,
+ROCm0, Vulkan0 and MTL0. Explicit CPU jobs use device none and zero GPU
+layers. These arguments describe the requested device. They do not certify
+which device ran the workload.
