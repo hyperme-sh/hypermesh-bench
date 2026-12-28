@@ -50,3 +50,30 @@ class TtftClientTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UsageTest(unittest.TestCase):
+    def test_tokens_are_not_chunks(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from ttft_client import measure_one
+        chunk = b'data: {"choices":[{"delta":{"content":"multiple words"}}]}\n'
+        usage = b'data: {"choices":[],"usage":{"completion_tokens":9}}\n'
+        timing = b'data: {"timings":{"predicted_n":8,"predicted_ms":2000}}\n'
+        for trailer, expected in [(usage + timing, 4.0), (usage, None), (b"", None)]:
+            with patch("urllib.request.urlopen", return_value=BytesIO(chunk * 2 + trailer)), patch(
+                "ttft_client.time.perf_counter", side_effect=[0, 1, 2, 3]
+            ):
+                sample = measure_one("http://localhost", prompt="probe", max_tokens=16, timeout_s=1)
+                self.assertEqual(sample["decode_tok_s"], expected)
+
+    def test_hot_window_generates_load_before_sampling(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch("ttft_client.probe_endpoint", return_value=True), patch(
+            "ttft_client.measure_one", return_value={"ttft_ms": 5, "decode_tok_s": 7}
+        ) as measure:
+            times = iter([0, 0, 300, 600])
+            result = run_ttft(out_path=Path(tmp) / "hot.json", hot_window_s=600, reps=1,
+                              clock=lambda: next(times))
+            self.assertEqual(measure.call_count, 3)
+            self.assertEqual(result["n_samples"], 1)

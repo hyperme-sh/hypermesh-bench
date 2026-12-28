@@ -16,7 +16,7 @@ def fields(path: Path, key: str) -> list[str]:
             if parts and parts[0] == key:
                 return parts[1:]
     except (OSError, UnicodeError):
-        pass
+        return []  # Optional procfs readings may disappear between samples.
     return []
 
 

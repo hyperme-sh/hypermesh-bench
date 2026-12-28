@@ -38,8 +38,8 @@ from emit_job_result import emit as emit_job_result  # noqa: E402
 from host_probe import collect as collect_host, write_probe  # noqa: E402
 from soak_gate import SoakRefused, apply_probe_facts, assert_ready_for_soak  # noqa: E402
 from run_llama_bench import inspect_image_digest  # noqa: E402
-from run_one import find_model, load_pack, load_yaml, run_one  # noqa: E402
 from linux_telemetry import record  # noqa: E402
+from run_one import assemble_scorecard, find_model, load_pack, load_yaml, run_one  # noqa: E402
 from ttft_client import run_ttft  # noqa: E402
 
 EXIT_OK = 0
@@ -268,7 +268,11 @@ def maybe_set_nvpmodel(nvpmodel_id: int, *, stub: bool) -> None:
         return
     if shutil.which("nvpmodel") is None:
         return
-    subprocess.run(["nvpmodel", "-m", str(nvpmodel_id)], check=False)
+    cmd = ["nvpmodel", "-m", str(nvpmodel_id)]
+    if os.geteuid() != 0 and shutil.which("sudo"):
+        cmd = ["sudo", "-n", *cmd]
+    if subprocess.run(cmd, check=False).returncode:
+        print("warning: failed to set AGX power mode", file=sys.stderr)
 
 
 def run_soak(args: argparse.Namespace) -> int:
@@ -297,7 +301,6 @@ def run_soak(args: argparse.Namespace) -> int:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model_id):
         print("error: invalid model ID", file=sys.stderr)
         return EXIT_SETUP
-    class_id = args.class_id or _env("HM_CLASS_ID") or DEFAULT_CLASS_ID
     device_id = args.device_id or _env("HM_DEVICE_ID")
     loader = args.loader or _env("HM_LOADER") or "gguf"
     if loader not in ("gguf", "oci"):
@@ -325,6 +328,12 @@ def run_soak(args: argparse.Namespace) -> int:
 
     manifest = load_yaml(manifest_path)
     pack = load_pack(pack_dir)
+    class_id = args.class_id or _env("HM_CLASS_ID") or manifest.get("class_id") or pack.get("class_id") or DEFAULT_CLASS_ID
+    if manifest.get("class_id") and class_id != manifest["class_id"]:
+        manifest.pop("power_profile", None)
+        manifest.pop("nvpmodel_id", None)
+    manifest["class_id"] = class_id
+    manifest["backend"] = args.backend or manifest.get("backend") or pack.get("backend") or "cuda-jetson"
     try:
         model = find_model(manifest, model_id)
     except SystemExit as exc:
@@ -343,8 +352,15 @@ def run_soak(args: argparse.Namespace) -> int:
 
     ready = None
     if not stub:
+        if class_id in ("fyber-agx-orin-64gb", "agx-large", "jetson-agx-orin") and not args.no_nvpmodel:
+            from soak_gate import local_system
+            if local_system() == "jetson-agx-orin":
+                maybe_set_nvpmodel(int(pack.get("nvpmodel_id") or 2), stub=False)
         try:
-            ready = assert_ready_for_soak(device_id)
+            ready = assert_ready_for_soak(
+                device_id, class_id=manifest.get("class_id") or pack.get("class_id") or "fyber-agx-orin-64gb",
+                backend=manifest.get("backend", pack.get("backend", "cuda-jetson")),
+            )
         except SoakRefused as exc:
             print(str(exc), file=sys.stderr)
             return EXIT_SETUP
@@ -377,7 +393,6 @@ def run_soak(args: argparse.Namespace) -> int:
         print(msg)
         if not ok:
             return EXIT_SETUP
-        maybe_set_nvpmodel(int(pack.get("nvpmodel_id") or 2), stub=False)
         if not skip_pull and not dest_exists:
             code = pull_gguf(model_id, models_dir, manifest_path)
             if code != 0:
@@ -416,6 +431,8 @@ def run_soak(args: argparse.Namespace) -> int:
     try:
         scorecard_path = run_one(
             manifest_path=manifest_path,
+            class_id=class_id,
+            backend=manifest["backend"],
             pack_dir=pack_dir,
             model_id=model_id,
             out_dir=out_root,
@@ -463,18 +480,14 @@ def run_soak(args: argparse.Namespace) -> int:
         )
 
     # Re-assemble so ttft / mem / identity land on the scorecard.
-    scorecard_path = run_one(
-        manifest_path=manifest_path,
-        pack_dir=pack_dir,
-        model_id=model_id,
-        out_dir=out_root,
-        stub=True,  # raws already written; do not re-invoke bench
-        device_id=device_id,
-        loader=loader,
-        artifact_hash=artifact_hash,
-        image_hash=image_hash,
-        host_probe=probe,
+    card = assemble_scorecard(
+        dest=dest, manifest=manifest, pack=pack, model=model, chosen_id=model_id,
+        skip_reason=args.skip_reason, device_id=device_id, loader=loader,
+        artifact_hash=artifact_hash, image_hash=image_hash, host_probe=probe,
     )
+    card["harness"]["stub"] = stub
+    card["inference_sustained"]["hot_window_s"] = hot_s
+    scorecard_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 
     schema_errors = check_file(
         scorecard_path,
@@ -534,6 +547,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--device-id", default=None)
     parser.add_argument("--class-id", default=None)
+    parser.add_argument("--backend", default=None)
+    parser.add_argument("--no-nvpmodel", action="store_true")
     parser.add_argument("--suite-id", default=None)
     parser.add_argument("--job-kind", default=None, help="Must be path_b when set")
     parser.add_argument("--out", type=Path, default=None)

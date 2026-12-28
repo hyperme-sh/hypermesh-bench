@@ -124,3 +124,13 @@ Never treat exit 0 as a pass when `job_result.passed` is false. Never report unm
 - `docker run --runtime=nvidia` only. No ad hoc `docker exec` stops.
 - No AImmune tokens. Soak script adds no CP endpoints and does not POST the override.
 - Do not promote `catalog/agx64.yaml` to `certified` from this job.
+
+### Matrix jobs
+
+The scheduled Host job supplies the enrolled device ID, matrix system ID
+(`--class-id`) and `--backend` alongside the model manifest and loader.
+The harness compares local enrollment and hardware with the job. Use the
+system ID to distinguish Halo 395 and 495 when they share a Plane class.
+The original AGX profile retains its JetPack and power checks. Other boards
+keep their current power settings. A matching hardware profile identifies a
+candidate only. It does not certify an image, accelerator or catalog row.

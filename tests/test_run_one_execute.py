@@ -100,7 +100,6 @@ class RunOneExecuteTest(unittest.TestCase):
                 model_path=model,
                 models_dir=Path(tmp),
                 binary=fake,
-                loader="gguf",
             )
             card = json.loads(path.read_text(encoding="utf-8"))
             inf = card["inference_sustained"]
@@ -145,6 +144,59 @@ class RunOneExecuteTest(unittest.TestCase):
             self.assertEqual(raw["status"], "not_run")
             card = json.loads(path.read_text(encoding="utf-8"))
             self.assertIsNone(card["inference_sustained"]["prefill_tok_s_p50"])
+
+
+
+
+class RuntimeCommandTest(unittest.TestCase):
+    def test_devkit_has_no_agx_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = run_one(manifest_path=ROOT / "models/devkit-gguf.yaml",
+                           pack_dir=ROOT / "packs/thin-v1", model_id="qwen2.5-3b",
+                           out_dir=Path(tmp), class_id="radxa-rock-5",
+                           backend="llama-cpp-cpu", host_probe={"system": "radxa-rock-5"})
+            card = json.loads(path.read_text())
+            self.assertEqual(card["run"]["catalog_id"], "qwen2.5-3b")
+            self.assertEqual(card["host"]["sku"], "radxa-rock-5")
+            self.assertIsNone(card["memory"]["advertised_ram_gib"])
+            self.assertIsNone(card["memory"]["bandwidth_class"])
+
+    def test_cpu_and_default_offload(self):
+        from run_llama_bench import pack_bench_args
+
+        for backend, expected in (("llama-cpp-cpu", "0"), ("cuda-jetson", "99")):
+            args = pack_bench_args({"backend": backend, "ngl": 0})
+            self.assertEqual(args[args.index("-ngl") + 1], expected)
+
+    def test_devices_and_entrypoint(self):
+        from unittest.mock import patch
+        from run_llama_bench import run_oci
+
+        with patch("run_llama_bench.shutil.which", return_value="docker"), patch(
+            "run_llama_bench.subprocess.run"
+        ) as run:
+            run.return_value.stdout = "[]"
+            for backend, flags in (
+                ("cuda-jetson", ["--runtime=nvidia"]),
+                ("experimental", ["--runtime=nvidia"]),
+                ("llama-cpp-cpu", []),
+                ("llama-cpp-vulkan", ["--device=/dev/dri"]),
+                ("hip-rocm", ["--device=/dev/dri", "--device=/dev/kfd"]),
+            ):
+                run_oci("image", model_path=ROOT / "m", models_dir=ROOT,
+                        pack={"backend": backend, "ngl": 99})
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[3:cmd.index("--network=host")], flags)
+                self.assertIn("--entrypoint=/bin/sh", cmd[:cmd.index("image")])
+                self.assertNotIn("--pull=never", cmd)
+                self.assertIn("LLAMA_BIN_DIR", cmd[cmd.index("-c") + 1])
+                self.assertEqual(cmd[cmd.index("-ngl") + 1],
+                                 "0" if backend == "llama-cpp-cpu" else "99")
+            run_oci("image", model_path=ROOT.parent / "m", models_dir=ROOT,
+                    pack={"backend": "hip-rocm", "isolate_network": True})
+            cmd = run.call_args.args[0]
+            self.assertIn("--network=none", cmd)
+            self.assertIn(f"{ROOT.parent}/m:/models/model.gguf:ro", cmd)
 
 
 if __name__ == "__main__":
