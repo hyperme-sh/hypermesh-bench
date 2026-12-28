@@ -2,13 +2,14 @@
 """Validate a certification scorecard against the JSON Schema.
 
 Default: schema only (Phase 0 null scorecards must pass).
---path-b: enroll rules from docs/SCORECARD.md (empty image_hash fails, etc.).
+--path-b: enroll rules from docs/SCORECARD.md (loader-specific runtime identity).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -65,14 +66,16 @@ def validate_path_b(scorecard: dict[str, Any]) -> list[str]:
     reliability = scorecard.get("reliability") or {}
     host = scorecard.get("host") or {}
 
-    if not _nonempty_str(identity.get("image_hash")):
-        errors.append("identity.image_hash must be non-empty for Path B (no fake hash)")
-    if host.get("loader") == "gguf" and not _nonempty_str(identity.get("artifact_hash")):
-        errors.append("identity.artifact_hash must be non-empty for loader=gguf")
-    if host.get("loader") == "oci" and _nonempty_str(identity.get("image_hash")):
-        digest = identity["image_hash"]
-        if "@" not in digest:
-            errors.append("identity.image_hash for oci must be repo@digest, not a bare sha256")
+    if host.get("loader") == "gguf":
+        executable = identity.get("executable_sha256")
+        if not isinstance(executable, str) or not re.fullmatch(r"[0-9a-f]{64}", executable):
+            errors.append("identity.executable_sha256 must identify the native runner")
+        if not _nonempty_str(identity.get("artifact_hash")):
+            errors.append("identity.artifact_hash must be non-empty for loader=gguf")
+    elif not _nonempty_str(identity.get("image_hash")):
+        errors.append("identity.image_hash must be non-empty for OCI")
+    elif host.get("loader") == "oci" and "@" not in identity["image_hash"]:
+        errors.append("identity.image_hash for oci must be repo@digest, not a bare sha256")
 
     if host.get("power_mode") in (None, ""):
         errors.append("host.power_mode must be recorded")

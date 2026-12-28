@@ -110,12 +110,12 @@ Empty required enroll fields fail certification. **Unmeasured metrics stay `null
 
 ## Pass / fail (`thin-v1`, proposed)
 
-1. Non-empty `image_hash` on a certification result (empty fails — no fake hash).
+1. OCI records the inspected `image_hash` as `repo@digest`. Native GGUF records `executable_sha256` for the benchmark executable and `artifact_hash` for the model. The native hash stays separate in the local job result.
 2. Artifact loads without OOM; no swap thrash during the decode window.
 3. Sustained batch-1 decode and TTFT recorded **after** the hot window (default 600s).
 4. Peak-only submission → **fail**.
 5. Unexpected reboot during soak → **fail**.
-6. Power mode and image digest recorded; same artifact on two images = two products.
+6. Record the power mode and the runtime identity for the selected loader.
 7. **No tok/s threshold is invented here.** Thresholds come from the first Fyber AGX soak envelope, then freeze.
 
 `python3 harness/check_scorecard.py FILE` checks schema. Add `--path-b` (to be renamed `--certification`) for the enroll rules above. Phase 0 stubs are schema-valid with `passed: null`.
