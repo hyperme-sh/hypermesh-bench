@@ -362,10 +362,14 @@ def run_soak(args: argparse.Namespace) -> int:
 
     backend = manifest["backend"]
 
+    # Only carry hashes produced by this invocation, even in reused output directories.
+    measured_identity = {}
+
     def unbenchable(reason: str) -> int:
         result = {"passed": False, "unbenchable_reason": reason, "kind": kind,
                   "device_id": device_id, "catalog_id": model.get("catalog_id"),
                   "suite_id": suite, "backend": backend}
+        result.update(measured_identity)
         write_job_result(dest / "job_result.json", result)
         print(json.dumps({"passed": False, "unbenchable_reason": reason}))
         return EXIT_PATH_B_FAIL
@@ -395,6 +399,8 @@ def run_soak(args: argparse.Namespace) -> int:
 
     if not stub:
         models_dir.mkdir(parents=True, exist_ok=True)
+        if skip_pull and not dest_exists and model_path.is_file():
+            return unbenchable("model_identity_mismatch")
         ok, msg = disk_gate(models_dir, model, dest_exists=dest_exists)
         print(msg)
         if not ok:
@@ -412,7 +418,7 @@ def run_soak(args: argparse.Namespace) -> int:
                     f"error: sha256 mismatch {model_path}: expected {pin} got {actual}",
                     file=sys.stderr,
                 )
-                return EXIT_SETUP
+                return unbenchable("model_identity_mismatch")
             artifact_hash = actual
         else:
             artifact_hash = None
@@ -453,6 +459,10 @@ def run_soak(args: argparse.Namespace) -> int:
         return EXIT_SETUP
 
     initial = json.loads(scorecard_path.read_text(encoding="utf-8"))
+    runtime_key = "executable_sha256" if loader == "gguf" else "image_hash"
+    for key in ("artifact_hash", runtime_key):
+        if initial["identity"].get(key):
+            measured_identity[key] = initial["identity"][key]
     image_hash = initial["identity"]["image_hash"]
     write_identity(dest, artifact_hash=artifact_hash, image_hash=image_hash, loader=loader)
 
