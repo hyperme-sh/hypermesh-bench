@@ -1,0 +1,21 @@
+# J4012 uses the matrix GGUF pin with its own Plane catalog identity.
+# Power and memory are measured on the device.
+class_id: nx-volume
+sku: Seeed reComputer J4012 Orin NX 16GB
+backend: cuda-jetson
+default_ctx: 4096
+first_model_id: llama-3.1-8b-q4-nx
+models:
+  - id: llama-3.1-8b-q4-nx
+    catalog_id: llama-3.1-8b-q4-nx
+    format: gguf
+    name: Llama 3.1 8B Instruct
+    quant: Q4_K_M
+    loader: oci
+    loaders: [oci, gguf]
+    hf: bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
+    file: Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+    revision: bf5b95e96dac0462e2a09145ec66cae9a3f12067
+    url: https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/bf5b95e96dac0462e2a09145ec66cae9a3f12067/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+    sha256: 7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c
+    size_bytes: 4920739232  # 4.58 GiB; HF LFS oid
