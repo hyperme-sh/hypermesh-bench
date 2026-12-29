@@ -51,8 +51,25 @@ class NativeDecode(unittest.TestCase):
         self.assertIsNone(summary["wall_watts_load"])
         self.assertNotIn("junction_c_max", summary)
         final["thermal_c"] = float("nan")
-        with self.assertRaises(ValueError):
-            decode_scorecard(self.report)
+        summary = decode_scorecard(self.report)["power_thermals"]
+        self.assertIsNone(summary["measured_batch_end_c"])
+        self.assertEqual(summary["thermal_samples"], 1)
+
+    def test_gpu_and_thermal_zones_are_independent(self):
+        self.report.update(os="linux", backend="hip", device="ROCm0")
+        warm, final = self.report["batches"]
+        warm.update(thermal_c=80, amdgpu_hwmon_max_c=65)
+        final.update(amdgpu_hwmon_max_c=58.5)
+        summary = decode_scorecard(self.report)["power_thermals"]
+        self.assertIsNone(summary["measured_batch_end_c"])
+        self.assertEqual(summary["max_observed_c"], 80)
+        gpu = summary["amdgpu"]
+        self.assertEqual(gpu["thermal_samples"], 2)
+        self.assertEqual(gpu["max_observed_c"], 65)
+        self.assertEqual(gpu["measured_batch_end_c"], 58.5)
+        self.assertIn("hwmon", gpu["thermal_method"])
+        final["amdgpu_hwmon_max_c"] = False
+        self.assertIsNone(decode_scorecard(self.report)["power_thermals"]["amdgpu"]["measured_batch_end_c"])
 
     def test_absent_sensors(self):
         for system in ("darwin", "linux"):

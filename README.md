@@ -193,3 +193,9 @@ zone readings once per batch. `max_observed_c` includes warmup, while
 `measured_batch_end_c` uses only the final reading. Neither describes a
 specific junction or continuous peak. Missing readings and wall power stay
 null, including on Macs where this collector has no sysfs sensors.
+
+Linux thermal zones may only cover CPU or ACPI sensors. The separate
+`power_thermals.amdgpu` summary uses Host's optional `amdgpu_hwmon_max_c`
+values across all AMD GPUs. It does not attribute readings to the selected
+device or a junction. Missing or malformed readings leave gaps without
+discarding decode measurements. Older reports have zero AMD GPU readings.

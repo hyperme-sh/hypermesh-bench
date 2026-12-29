@@ -34,22 +34,29 @@ def measured_rates(report):
     return rates
 
 
-def thermal_summary(report):
-    """Host records one Linux thermal-zone maximum at each batch boundary."""
+def thermal_series(report, field, method):
     readings = []
+    final = None
     if report.get("os") == "linux":
         for batch in report["batches"]:
-            value = batch.get("thermal_c")
-            if value is None:
-                continue
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise ValueError("invalid thermal reading")
-            readings.append(value)
+            value = batch.get(field)
+            final = None
+            if type(value) in (int, float) and math.isfinite(value):
+                readings.append(value)
+                final = value
     return {
-        "thermal_method": "linux_sysfs_thermal_zone_max_at_batch_end" if readings else None,
+        "thermal_method": method if readings else None,
         "thermal_samples": len(readings),
         "max_observed_c": max(readings, default=None),
-        "measured_batch_end_c": report["batches"][-1].get("thermal_c") if readings else None,
+        "measured_batch_end_c": final,
+    }
+
+
+def thermal_summary(report):
+    """Keep host-wide AMD GPU readings separate from Linux thermal zones."""
+    return {
+        **thermal_series(report, "thermal_c", "linux_sysfs_thermal_zone_max_at_batch_end"),
+        "amdgpu": thermal_series(report, "amdgpu_hwmon_max_c", "linux_amdgpu_hwmon_max_at_batch_end"),
         "wall_watts_load": None,
         "power_method": None,
     }
