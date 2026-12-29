@@ -187,3 +187,9 @@ the same raw batch, so counting every raw row would repeat measurements and
 include priming. The card preserves model and executable hashes and context
 size. TTFT stays null. This summary neither verifies signatures nor assigns
 a hardware class, a pass decision or a catalog entry.
+
+For Linux reports, `power_thermals` counts the available Host sysfs thermal
+zone readings once per batch. `max_observed_c` includes warmup, while
+`measured_batch_end_c` uses only the final reading. Neither describes a
+specific junction or continuous peak. Missing readings and wall power stay
+null, including on Macs where this collector has no sysfs sensors.
