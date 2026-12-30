@@ -83,6 +83,7 @@ class NativeDecode(unittest.TestCase):
         for system, arch, backend, device in [
             ("darwin", "arm64", "metal", "MTL0"),
             ("linux", "amd64", "vulkan", "Vulkan0"),
+            ("linux", "386", "cpu", "none"),
             ("linux", "arm64", "vulkan", "Vulkan0"),
         ]:
             with self.subTest(system=system, arch=arch):

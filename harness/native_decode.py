@@ -95,7 +95,7 @@ def decode_scorecard(report):
         **{key: report[key] for key in identity},
         "device": report.get("device"),
         "os": platform_name(report.get("os")),
-        "arch": platform_name(report.get("arch")),
+        "arch": "386" if report.get("arch") == "386" else platform_name(report.get("arch")),
         "started_at": host_timestamp(report.get("started_at")),
         "completed_at": host_timestamp(report.get("completed_at")),
         "samples": len(rates),
