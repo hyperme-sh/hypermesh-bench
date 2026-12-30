@@ -1,4 +1,6 @@
 """Summarize a Host sustained native decode report without qualifying a device."""
+from datetime import datetime
+import re
 import json
 import math
 import sys
@@ -62,6 +64,23 @@ def thermal_summary(report):
     }
 
 
+def platform_name(value):
+    return value if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]*", value) else None
+
+
+def host_timestamp(value):
+    """Preserve Go's UTC timestamp exactly, including nanoseconds."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z", value
+    ):
+        return None
+    try:
+        datetime.fromisoformat(value[:19])
+    except ValueError:
+        return None
+    return value
+
+
 def decode_scorecard(report):
     if (report["schema"] != "hypermesh-certification-measurements-v1"
             or report["measurement_state"] != "passed" or report.get("runtime_image")
@@ -75,10 +94,10 @@ def decode_scorecard(report):
         "schema": "native-decode-scorecard-v1",
         **{key: report[key] for key in identity},
         "device": report.get("device"),
-        "os": report.get("os"),
-        "arch": report.get("arch"),
-        "started_at": report.get("started_at"),
-        "completed_at": report.get("completed_at"),
+        "os": platform_name(report.get("os")),
+        "arch": platform_name(report.get("arch")),
+        "started_at": host_timestamp(report.get("started_at")),
+        "completed_at": host_timestamp(report.get("completed_at")),
         "samples": len(rates),
         "power_thermals": thermal_summary(report),
         "inference_sustained": {

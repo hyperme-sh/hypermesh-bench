@@ -97,3 +97,16 @@ class NativeDecode(unittest.TestCase):
         card = decode_scorecard(self.report)
         for key in ("os", "arch", "started_at", "completed_at"):
             self.assertIsNone(card[key])
+
+    def test_bad_metadata_does_not_discard_decode_rates(self):
+        card = decode_scorecard(dict(self.report, os=["linux"], arch="arm 64",
+                                     started_at="2026-02-30T10:00:00Z", completed_at=42))
+        for key in ("os", "arch", "started_at", "completed_at"):
+            self.assertIsNone(card[key])
+        self.assertEqual(card["inference_sustained"]["decode_tok_s_p50_after_throttle"], 60)
+
+    def test_preserves_fractional_utc_timestamp(self):
+        start = "2026-12-29T10:00:00.123456789Z"
+        card = decode_scorecard(dict(self.report, started_at=start, completed_at="2026-12-29"))
+        self.assertEqual(card["started_at"], start)
+        self.assertIsNone(card["completed_at"])
