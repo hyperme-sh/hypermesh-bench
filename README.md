@@ -185,7 +185,9 @@ Host `measure-certification --sustained` (Host #400). It writes a partial
 decode repetitions after 600 seconds of warmup. Each Host sample includes
 the same raw batch, so counting every raw row would repeat measurements and
 include priming. The card preserves model and executable hashes and context
-size. TTFT stays null. This summary neither verifies signatures nor assigns
+size. It copies `os`, `arch`, `started_at` and `completed_at` from Host, leaving
+missing fields null. These timestamps cover the entire run including warmup.
+TTFT stays null. This summary neither verifies signatures nor assigns
 a hardware class, a pass decision or a catalog entry.
 
 For Linux reports, `power_thermals` counts the available Host sysfs thermal

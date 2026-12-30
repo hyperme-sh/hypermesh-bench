@@ -75,6 +75,10 @@ def decode_scorecard(report):
         "schema": "native-decode-scorecard-v1",
         **{key: report[key] for key in identity},
         "device": report.get("device"),
+        "os": report.get("os"),
+        "arch": report.get("arch"),
+        "started_at": report.get("started_at"),
+        "completed_at": report.get("completed_at"),
         "samples": len(rates),
         "power_thermals": thermal_summary(report),
         "inference_sustained": {
