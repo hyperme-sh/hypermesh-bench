@@ -229,3 +229,13 @@ benchmark group. A candidate match cannot distinguish board revisions.
 Older family-only reports stay in the ROCK 5 group. The native matrix
 unit test checks lookup for each pinned GGUF chat row using synthetic
 inputs. It does not run the models or qualify the hardware.
+
+### Prepare native measurement inputs
+
+`python3 -m harness.native_plan` prints JSON for pinned native chat GGUF
+loads. Use `--system amd-ryzen-ai-max-395` to select one benchmark system.
+Each entry preserves the source row and its status. The `wrapper_args` array
+contains the first three arguments for Host's sustained native wrapper.
+The model hash belongs to the GGUF. The runtime executable needs its own
+independently verified hash. The plan does not download files, run workloads,
+establish runtime availability or change catalog status.
