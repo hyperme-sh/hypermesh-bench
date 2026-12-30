@@ -209,3 +209,12 @@ For native summaries, `inference_sustained.aggregate_decode_tok_s` divides
 `measured_tokens` by `measured_decode_ns` converted to seconds. It excludes
 loading, warmup and priming. For two 32-token samples lasting 800 and 400 ms,
 the aggregate is 53.33 tokens/s while the median sample rate is 60 tokens/s.
+
+### Find candidate matrix rows for a native report
+
+`python3 -m harness.native_candidates < report.json` writes the scorecard
+and matching chat GGUF rows from `catalog/matrix.csv`. Matching uses Host's
+detected `system_id`, backend, model SHA-256 and context size. Reports without
+a detected system still yield a scorecard with an empty candidate list.
+Candidates keep their original status. This comparison does not verify runtime
+signatures, power settings, hardware eligibility or physical qualification.

@@ -107,6 +107,7 @@ def decode_scorecard(report):
         "schema": "native-decode-scorecard-v1",
         **{key: report[key] for key in identity},
         "device": report.get("device"),
+        "system_id": report.get("system_id"),
         "os": platform_name(report.get("os")),
         "arch": "386" if report.get("arch") == "386" else platform_name(report.get("arch")),
         "started_at": start,

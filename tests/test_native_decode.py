@@ -130,3 +130,19 @@ class NativeDecode(unittest.TestCase):
                 self.assertEqual(card["started_at"], second + start)
                 self.assertEqual(card["completed_at"], second + end if valid else None)
                 self.assertEqual(card["inference_sustained"]["decode_tok_s_p50_after_throttle"], 60)
+
+    def test_matrix_matches_only_detected_system_and_native_load(self):
+        from harness.native_candidates import candidates
+
+        card = decode_scorecard(dict(self.report, system_id="amd-ryzen-ai-max-395",
+                                     backend="vulkan", device="Vulkan0", os="linux", arch="amd64"))
+        row = dict(system="amd-ryzen-ai-max-395", backend="llama-cpp-vulkan", context="16384",
+                   task="chat", loader="gguf", sha256="a" * 64, status="skipped")
+        rows = [row, dict(row, system="amd-ryzen-ai-max-495"), dict(row, loader="oci"),
+                dict(row, backend="hip-rocm"), dict(row, context="4096"),
+                dict(row, sha256="b" * 64), dict(row, task="embedding")]
+        self.assertEqual(candidates(card, rows), [row])
+        self.assertEqual(row["status"], "skipped")
+        self.assertEqual(candidates(decode_scorecard(self.report), rows), [])
+        self.assertEqual(candidates(dict(card, system_id=None), rows), [])
+        self.assertEqual(candidates(dict(card, model_sha256=""), [dict(row, sha256="")]), [])
