@@ -134,8 +134,9 @@ class NativeDecode(unittest.TestCase):
     def test_matrix_matches_only_detected_system_and_native_load(self):
         from harness.native_candidates import candidates
 
+        self.report["context_tokens"] = 4096
         self.report["samples"][0]["raw"][0]["n_depth"] = 4064
-        card = decode_scorecard(dict(self.report, context_tokens=4096, system_id="amd-ryzen-ai-max-395",
+        card = decode_scorecard(dict(self.report, system_id="amd-ryzen-ai-max-395",
                                      backend="vulkan", device="Vulkan0", os="linux", arch="amd64"))
         row = dict(system="amd-ryzen-ai-max-395", backend="llama-cpp-vulkan", context="4096",
                    task="chat", loader="gguf", sha256="a" * 64, status="skipped")
