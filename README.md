@@ -204,3 +204,8 @@ Linux thermal zones may only cover CPU or ACPI sensors. The separate
 values across all AMD GPUs. It does not attribute readings to the selected
 device or a junction. Missing or malformed readings leave gaps without
 discarding decode measurements. Older reports have zero AMD GPU readings.
+
+For native summaries, `inference_sustained.aggregate_decode_tok_s` divides
+`measured_tokens` by `measured_decode_ns` converted to seconds. It excludes
+loading, warmup and priming. For two 32-token samples lasting 800 and 400 ms,
+the aggregate is 53.33 tokens/s while the median sample rate is 60 tokens/s.
