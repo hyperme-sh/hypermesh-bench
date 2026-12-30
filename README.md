@@ -223,3 +223,9 @@ signatures, power settings, hardware eligibility or physical qualification.
 backend and GGUF hash. A 16,384-token report can therefore show 4,096 as
 an available context while returning no candidates. Only exact contexts
 match. ROCK 5 ITX+ rows require the specific `radxa-rock-5-itx-plus` ID.
+
+Host maps the shared device-tree name `Radxa ROCK 5 ITX` to the ITX+
+benchmark group. A candidate match cannot distinguish board revisions.
+Older family-only reports stay in the ROCK 5 group. The native matrix
+unit test checks lookup for each pinned GGUF chat row using synthetic
+inputs. It does not run the models or qualify the hardware.
