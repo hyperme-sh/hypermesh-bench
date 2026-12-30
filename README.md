@@ -218,3 +218,8 @@ detected `system_id`, backend, model SHA-256 and context size. Reports without
 a detected system still yield a scorecard with an empty candidate list.
 Candidates keep their original status. This comparison does not verify runtime
 signatures, power settings, hardware eligibility or physical qualification.
+
+`available_context_tokens` lists the matrix contexts for the same system,
+backend and GGUF hash. A 16,384-token report can therefore show 4,096 as
+an available context while returning no candidates. Only exact contexts
+match. ROCK 5 ITX+ rows require the specific `radxa-rock-5-itx-plus` ID.

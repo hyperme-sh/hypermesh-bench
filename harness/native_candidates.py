@@ -11,7 +11,7 @@ BACKENDS = {"cpu": "llama-cpp-cpu", "cuda": "cuda-jetson", "hip": "hip-rocm",
             "metal": "metal", "vulkan": "llama-cpp-vulkan"}
 
 
-def candidates(card, rows):
+def matching_loads(card, rows):
     system = card.get("system_id")
     backend = BACKENDS.get(card["backend"])
     digest = card["model_sha256"]
@@ -20,11 +20,23 @@ def candidates(card, rows):
     return [row for row in rows
             if row["system"] == system and row["backend"] == backend
             and row["loader"] == "gguf" and row["task"] == "chat"
-            and row["sha256"] == digest and row["context"] == str(card["context_tokens"])]
+            and row["sha256"] == digest]
+
+
+def candidates(card, rows):
+    return [row for row in matching_loads(card, rows)
+            if row["context"] == str(card["context_tokens"])]
+
+
+def candidate_report(summary, rows):
+    loads = matching_loads(summary, rows)
+    matches = candidates(summary, loads)
+    return {"scorecard": summary, "candidates": matches,
+            "available_context_tokens": sorted({int(row["context"]) for row in loads})}
 
 
 if __name__ == "__main__":
     summary = decode_scorecard(json.load(sys.stdin))
     with MATRIX.open(newline="", encoding="utf-8") as source:
-        matches = candidates(summary, csv.DictReader(source))
-    json.dump({"scorecard": summary, "candidates": matches}, sys.stdout, allow_nan=False)
+        result = candidate_report(summary, csv.DictReader(source))
+    json.dump(result, sys.stdout, allow_nan=False)
