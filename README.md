@@ -186,7 +186,8 @@ decode repetitions after 600 seconds of warmup. Each Host sample includes
 the same raw batch, so counting every raw row would repeat measurements and
 include priming. The card preserves model and executable hashes and context
 size. It copies `os`, `arch`, `started_at` and `completed_at` from Host, leaving
-missing fields null. These timestamps cover the entire run including warmup.
+missing or malformed fields null. Platform names use Go target identifiers.
+UTC timestamps retain up to nine fractional digits and cover the entire run including warmup.
 TTFT stays null. This summary neither verifies signatures nor assigns
 a hardware class, a pass decision or a catalog entry.
 
