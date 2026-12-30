@@ -81,12 +81,22 @@ def host_timestamp(value):
     return value
 
 
+def utc_key(timestamp):
+    """Compare validated UTC strings without rounding to microseconds."""
+    seconds, _, fraction = timestamp[:-1].partition(".")
+    return seconds, fraction.ljust(9, "0")
+
+
 def decode_scorecard(report):
     if (report["schema"] != "hypermesh-certification-measurements-v1"
             or report["measurement_state"] != "passed" or report.get("runtime_image")
             or report.get("warmup_decode_ms", 0) < 600_000):
         raise ValueError("expected successful sustained native measurement")
     rates = measured_rates(report)
+    start = host_timestamp(report.get("started_at"))
+    end = host_timestamp(report.get("completed_at"))
+    if start and end and utc_key(end) < utc_key(start):
+        end = None
     identity = ("run_id", "hardware_fingerprint", "collector_commit", "environment_hash",
                 "backend", "model_sha256", "runtime_sha256", "context_tokens",
                 "generated_tokens", "warmup_decode_ms")
@@ -96,8 +106,8 @@ def decode_scorecard(report):
         "device": report.get("device"),
         "os": platform_name(report.get("os")),
         "arch": "386" if report.get("arch") == "386" else platform_name(report.get("arch")),
-        "started_at": host_timestamp(report.get("started_at")),
-        "completed_at": host_timestamp(report.get("completed_at")),
+        "started_at": start,
+        "completed_at": end,
         "samples": len(rates),
         "power_thermals": thermal_summary(report),
         "inference_sustained": {

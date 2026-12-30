@@ -188,6 +188,8 @@ include priming. The card preserves model and executable hashes and context
 size. It copies `os`, `arch`, `started_at` and `completed_at` from Host, leaving
 missing or malformed fields null. Platform names use Go target identifiers.
 UTC timestamps retain up to nine fractional digits and cover the entire run including warmup.
+If completion precedes the start, only `completed_at` becomes null. The
+summary still uses the measured decode samples.
 TTFT stays null. This summary neither verifies signatures nor assigns
 a hardware class, a pass decision or a catalog entry.
 

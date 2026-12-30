@@ -111,3 +111,18 @@ class NativeDecode(unittest.TestCase):
         card = decode_scorecard(dict(self.report, started_at=start, completed_at="2026-12-29"))
         self.assertEqual(card["started_at"], start)
         self.assertIsNone(card["completed_at"])
+
+    def test_native_interval_preserves_nanosecond_order(self):
+        second = "2026-12-29T10:00:00"
+        for start, end, valid in [
+            ("Z", ".000000001Z", True),
+            (".1Z", ".100000000Z", True),
+            (".100000001Z", ".1Z", False),
+            (".1Z", "Z", False),
+        ]:
+            with self.subTest(start=start, end=end):
+                card = decode_scorecard(dict(self.report, started_at=second + start,
+                                             completed_at=second + end))
+                self.assertEqual(card["started_at"], second + start)
+                self.assertEqual(card["completed_at"], second + end if valid else None)
+                self.assertEqual(card["inference_sustained"]["decode_tok_s_p50_after_throttle"], 60)
