@@ -134,15 +134,36 @@ class NativeDecode(unittest.TestCase):
     def test_matrix_matches_only_detected_system_and_native_load(self):
         from harness.native_candidates import candidates
 
+        self.report["context_tokens"] = 4096
+        self.report["samples"][0]["raw"][0]["n_depth"] = 4064
         card = decode_scorecard(dict(self.report, system_id="amd-ryzen-ai-max-395",
                                      backend="vulkan", device="Vulkan0", os="linux", arch="amd64"))
-        row = dict(system="amd-ryzen-ai-max-395", backend="llama-cpp-vulkan", context="16384",
+        row = dict(system="amd-ryzen-ai-max-395", backend="llama-cpp-vulkan", context="4096",
                    task="chat", loader="gguf", sha256="a" * 64, status="skipped")
         rows = [row, dict(row, system="amd-ryzen-ai-max-495"), dict(row, loader="oci"),
-                dict(row, backend="hip-rocm"), dict(row, context="4096"),
+                dict(row, backend="hip-rocm"), dict(row, context="16384"),
                 dict(row, sha256="b" * 64), dict(row, task="embedding")]
         self.assertEqual(candidates(card, rows), [row])
         self.assertEqual(row["status"], "skipped")
         self.assertEqual(candidates(decode_scorecard(self.report), rows), [])
         self.assertEqual(candidates(dict(card, system_id=None), rows), [])
         self.assertEqual(candidates(dict(card, model_sha256=""), [dict(row, sha256="")]), [])
+
+    def test_itx_plus_candidates_use_checked_in_context(self):
+        import csv
+        from harness.native_candidates import MATRIX, candidate_report
+
+        with MATRIX.open(newline="", encoding="utf-8") as source:
+            rows = list(csv.DictReader(source))
+        system = "radxa-rock-5-itx-plus"
+        target = next(row for row in rows if row["system"] == system
+                      and row["backend"] == "llama-cpp-cpu" and row["model"] == "llama-3.1-8b-q4")
+        report = dict(self.report, system_id=system, backend="cpu", device="none",
+                      os="linux", arch="arm64", model_sha256=target["sha256"])
+        mismatch = candidate_report(decode_scorecard(report), iter(rows))
+        self.assertEqual(mismatch["candidates"], [])
+        self.assertIn(4096, mismatch["available_context_tokens"])
+        report["context_tokens"] = 4096
+        report["samples"][0]["raw"][0]["n_depth"] = 4064
+        result = candidate_report(decode_scorecard(report), iter(rows))
+        self.assertEqual(result["candidates"], [target])
