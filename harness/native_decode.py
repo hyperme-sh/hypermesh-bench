@@ -8,7 +8,7 @@ import sys
 from harness.ttft_client import percentile
 
 
-def measured_rates(report):
+def measured_decode(report):
     samples = report["samples"]
     batches = report["batches"]
     if (not samples or len(batches) < 2 or batches[-1]["phase"] != "measured"
@@ -25,6 +25,7 @@ def measured_rates(report):
             or row["n_gen"] != tokens or row["n_depth"] + tokens != report["context_tokens"]):
         raise ValueError("inconsistent final batch")
     rates = []
+    measured_ns = 0
     for sample, ns in zip(samples, times[-len(samples):]):
         if sample["raw"] != raw or type(ns) not in (int, float) or ns <= 0 or not math.isfinite(ns):
             raise ValueError("inconsistent decode timing")
@@ -33,7 +34,8 @@ def measured_rates(report):
                 or not math.isclose(rate, sample["tokens_per_second"])):
             raise ValueError("decode sample differs from final batch")
         rates.append(rate)
-    return rates
+        measured_ns += ns
+    return rates, measured_ns
 
 
 def thermal_series(report, field, method):
@@ -92,7 +94,8 @@ def decode_scorecard(report):
             or report["measurement_state"] != "passed" or report.get("runtime_image")
             or report.get("warmup_decode_ms", 0) < 600_000):
         raise ValueError("expected successful sustained native measurement")
-    rates = measured_rates(report)
+    rates, measured_ns = measured_decode(report)
+    measured_tokens = report["generated_tokens"] * len(rates)
     start = host_timestamp(report.get("started_at"))
     end = host_timestamp(report.get("completed_at"))
     if start and end and utc_key(end) < utc_key(start):
@@ -111,6 +114,9 @@ def decode_scorecard(report):
         "samples": len(rates),
         "power_thermals": thermal_summary(report),
         "inference_sustained": {
+            "measured_decode_ns": measured_ns,
+            "measured_tokens": measured_tokens,
+            "aggregate_decode_tok_s": measured_tokens * 1e9 / measured_ns,
             "decode_tok_s_p50_after_throttle": percentile(rates, 50),
             "decode_tok_s_p95_after_throttle": percentile(rates, 95),
             "ttft_ms_p50_after_throttle": None,

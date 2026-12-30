@@ -21,6 +21,9 @@ class NativeDecode(unittest.TestCase):
         self.assertEqual(card["samples"], 2)
         self.assertEqual(card["runtime_sha256"], "b" * 64)
         metrics = card["inference_sustained"]
+        self.assertEqual(metrics["measured_decode_ns"], 1200000000)
+        self.assertEqual(metrics["measured_tokens"], 64)
+        self.assertAlmostEqual(metrics["aggregate_decode_tok_s"], 64 / 1.2)
         self.assertEqual(metrics["decode_tok_s_p50_after_throttle"], 60)
         self.assertEqual(metrics["decode_tok_s_p95_after_throttle"], 78)
         self.assertIsNone(metrics["ttft_ms_p50_after_throttle"])
@@ -117,6 +120,7 @@ class NativeDecode(unittest.TestCase):
         for start, end, valid in [
             ("Z", ".000000001Z", True),
             (".1Z", ".100000000Z", True),
+            (".100000000Z", ".1Z", True),
             (".100000001Z", ".1Z", False),
             (".1Z", "Z", False),
         ]:
