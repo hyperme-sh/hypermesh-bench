@@ -78,3 +78,22 @@ class NativeDecode(unittest.TestCase):
             self.assertIsNone(summary["thermal_method"])
             self.assertIsNone(summary["max_observed_c"])
             self.assertIsNone(summary["measured_batch_end_c"])
+
+    def test_platform_and_run_times_come_from_host(self):
+        for system, arch, backend, device in [
+            ("darwin", "arm64", "metal", "MTL0"),
+            ("linux", "amd64", "vulkan", "Vulkan0"),
+            ("linux", "arm64", "vulkan", "Vulkan0"),
+        ]:
+            with self.subTest(system=system, arch=arch):
+                fields = dict(os=system, arch=arch, backend=backend, device=device,
+                              started_at="2026-12-29T10:00:00Z", completed_at="2026-12-29T10:15:03Z")
+                card = decode_scorecard(dict(self.report, **fields))
+                for key, value in fields.items():
+                    self.assertEqual(card[key], value)
+                self.assertNotIn("class_id", card)
+
+    def test_missing_platform_and_times_stay_unknown(self):
+        card = decode_scorecard(self.report)
+        for key in ("os", "arch", "started_at", "completed_at"):
+            self.assertIsNone(card[key])
