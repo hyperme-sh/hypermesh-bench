@@ -8,12 +8,12 @@ Requirement: record performance **per host**; aggregate among similar hardware *
 
 | Surface | Owner | Shows | Must not |
 |---|---|---|---|
-| Panopticon portal / ops UI | **UI Master** | Host list, bench run history, class aggregates, run detail, host×model picker for authenticated users | Second lease truth; public fake leaderboards |
+| Spanopticon portal / ops UI | **UI Master** | Host list, bench run history, class aggregates, run detail, host×model picker for authenticated users | Second lease truth; public fake leaderboards |
 | Control plane API | Platform / CP | Persist scorecard runs, schedule lab soaks, emit `hypermesh.cert.path_b.*` (to be renamed `hypermesh.cert.passed.v1` / `hypermesh.cert.failed.v1`), serve query APIs | New Kafka topic; prompt/completion logging |
 | hyperme.sh | **Marketing Site** | Qualitative story; certified **only after soak**; optional sanitized class summary | Host IPs; raw dumps; third-party tok/s as ours; TOPS-as-speed |
 | Renter CLI / REST | Same REST as portal | Certified classes / catalog; lease; usage | Scraping portal HTML; SSH as the product |
 
-Build graphs, run click-through, and host/model pickers in the **Panopticon portal**. Marketing gets frozen class envelopes after soak — not a live ops dashboard.
+Build graphs, run click-through, and host/model pickers in the **Spanopticon portal**. Marketing gets frozen class envelopes after soak — not a live ops dashboard.
 
 ## Data path
 
