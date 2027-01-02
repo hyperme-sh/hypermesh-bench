@@ -6,7 +6,7 @@ How the Hypermesh **host agent** maps an existing lab soak job (`kind=path_b`; t
 
 Automated **deploy + run** for AGX host certification. Not chat. Not a hand `lease_stop`.
 
-The plane door is Panopticon **host certification override** ([panopticon#108](https://github.com/FyberLabs/panopticon/pull/108)):
+The plane provides **host certification override**:
 
 | Method | Path |
 |---|---|
@@ -15,7 +15,7 @@ The plane door is Panopticon **host certification override** ([panopticon#108](h
 
 The plane creates the window: **schedule_hold** → optional **preempt** (internal `enqueue_lease_stop`, not a human POST) → enqueue existing **`path_b` `thin-v1`** → **restore** (automatic on complete/fail-closed, or explicit `…/restore`).
 
-This repo’s entrypoint **only runs when Host pulls `kind=path_b` / `suite_id=thin-v1`**. Do not add those override URLs to `scripts/phase1_soak.sh`. Do not teach hand POST `lease_stop` / `lease_start` / `POST /jobs` to get a box ready for soaks.
+This repo’s entrypoint **only runs when Host pulls `kind=path_b` / `suite_id=thin-v1`**. `scripts/phase1_soak.sh` does not include those override URLs. Host manages soak readiness; manual `lease_stop`, `lease_start`, or `POST /jobs` requests are not part of that process.
 
 ## Mapping
 
@@ -56,7 +56,7 @@ Result body Host already POSTs (`api.JobResultRequest`): **`passed`**, optional 
 
 ## Validation override (plane creates the window; bench consumes `path_b`)
 
-Per panopticon#108, the **plane** is the door. Plane operator only — portal tenant-session JWT + marketplace `X-Tenant-ID`. Not a site `hm_site_…` token. Not `POST /jobs`. **Not** `scripts/phase1_soak.sh`.
+Entry is through the **plane**. Plane operator only — portal tenant-session JWT + marketplace `X-Tenant-ID`. Not a site `hm_site_…` token. Not `POST /jobs`. **Not** `scripts/phase1_soak.sh`.
 
 Create (AGX64-1). `preempt` defaults `true` if omitted. **`suite_id` is not in the body** — the plane picks `path_b` / `thin-v1`.
 

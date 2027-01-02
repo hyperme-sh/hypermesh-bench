@@ -2,7 +2,7 @@
 
 Host-facing steps for the first certification / Full Model soak on **AGX64-1** (`class_id: fyber-agx-orin-64gb`). One model only: **`llama-3.1-8b-q4`**.
 
-This runbook does **not** invent numbers. Leave every measured scorecard field `null` until this box writes it. Do not write TOPS as tok/s. Third-party Jetson blog rates are other people's boxes — cite them only as citations, never copy them into `inference_sustained.*` or `catalog/agx64.yaml` scorecard fields.
+This runbook does **not** invent numbers. Leave every measured scorecard field `null` until this box writes it. Do not write TOPS as tok/s. Third-party Jetson blog rates describe other machines and are not used as `inference_sustained.*` or `catalog/agx64.yaml` scorecard values.
 
 The site must not sell `llama-3.1-8b-q4` until `catalog/agx64.yaml` says `status: certified` with a measured envelope and hashes. After this soak, `status` is still `soak_pending` until someone promotes the row on purpose.
 
@@ -10,7 +10,7 @@ The site must not sell `llama-3.1-8b-q4` until `catalog/agx64.yaml` says `status
 
 One command on AGX64-1 (JetPack host). **Only** Host, after it pulls `kind=path_b` / `suite_id=thin-v1`, should invoke this. Not chat. Not a hand `lease_stop`. See [HOST_JOB.md](HOST_JOB.md).
 
-**Plane door** (panopticon#108): the control plane opens the certification window. Exact Create body (plane operator, **not** this script): see [HOST_JOB.md](HOST_JOB.md). `preempt` defaults `true`; `suite_id` is not in the body (plane picks `path_b` / `thin-v1`). Host then `GET /agent/jobs` → `phase1_soak` → job result → auto-restore. No hand `lease_stop`.
+**Plane entry point**: the control plane opens the certification window. Exact Create body (plane operator, **not** this script): see [HOST_JOB.md](HOST_JOB.md). `preempt` defaults `true`; `suite_id` is not in the body (plane picks `path_b` / `thin-v1`). Host then `GET /agent/jobs` → `phase1_soak` → job result → auto-restore. No hand `lease_stop`.
 
 A real run fails closed before llama-bench unless AGX preflight passes and `/var/lib/hypermesh/device.json` is enrolled known host AGX64-1 (`a6400000-0640-4000-8000-000000000001`). `HM_DEVICE_ID` does not skip that gate. `--stub` does not start a bench.
 
